@@ -28,7 +28,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
   if (!profile) notFound();
   const isMe = me === profile.id;
 
-  const [platforms, favs, followers, following, posts, iFollow, followsMe] = await Promise.all([
+  const [platforms, favs, followers, following, posts, iFollow, followsMe, plays] = await Promise.all([
     supabase.from("profile_platforms").select("handle, platforms(id, name, sort)").eq("profile_id", profile.id),
     supabase.from("profile_favorite_games").select("position, games(id, name)").eq("profile_id", profile.id).order("position"),
     supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", profile.id),
@@ -40,6 +40,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
     me && !isMe
       ? supabase.from("follows").select("follower_id").eq("follower_id", profile.id).eq("following_id", me).maybeSingle()
       : Promise.resolve({ data: null }),
+    supabase.from("profile_games").select("games(id, name)").eq("profile_id", profile.id),
   ]);
 
   type PlatformRow = { handle: string | null; platforms: { id: string; name: string; sort: number } | null };
@@ -48,6 +49,10 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
     .filter((p) => p.platforms)
     .sort((a, b) => a.platforms!.sort - b.platforms!.sort);
   const gameList = ((favs.data ?? []) as unknown as FavRow[]).filter((f) => f.games);
+  const favIds = new Set(gameList.map((f) => f.games!.id));
+  const playList = ((plays.data ?? []) as unknown as { games: { id: number; name: string } | null }[])
+    .map((p) => p.games!)
+    .filter((g) => g && !favIds.has(g.id));
   const postViews = await hydratePosts(supabase, (posts.data ?? []) as FeedPost[], me);
 
   const stats = [
@@ -116,6 +121,19 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
                 {gameList.map((f) => (
                   <li key={f.games!.id} className="chip cut-sm text-cyan">
                     {f.games!.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {playList.length > 0 && (
+            <div className="space-y-2">
+              <h2 className="cap">Also plays</h2>
+              <ul className="flex flex-wrap gap-2">
+                {playList.map((g) => (
+                  <li key={g.id} className="chip cut-sm text-muted">
+                    {g.name}
                   </li>
                 ))}
               </ul>

@@ -39,13 +39,13 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const displayName = String(form.get("display_name") ?? "").trim();
 
   if (!USERNAME_RE.test(username))
-    return { error: "Username: 3 to 20 characters, lowercase letters, numbers or _." };
+    return { error: "G Token: 3 to 20 characters, lowercase letters, numbers or _." };
   if (!displayName) return { error: "Pick a display name." };
   if (password.length < 8) return { error: "Password needs at least 8 characters." };
 
   const supabase = await createClient();
   const { data: taken } = await supabase.from("profiles").select("id").eq("username", username).maybeSingle();
-  if (taken) return { error: "That username is taken." };
+  if (taken) return { error: "That G Token is taken." };
 
   const origin = (await headers()).get("origin") ?? "";
   const { data, error } = await supabase.auth.signUp({
@@ -141,10 +141,16 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
   const displayName = String(form.get("display_name") ?? "").trim().slice(0, 40);
   const bio = String(form.get("bio") ?? "").trim().slice(0, 280) || null;
   if (!USERNAME_RE.test(username))
-    return { error: "Username: 3 to 20 characters, lowercase letters, numbers or _." };
+    return { error: "G Token: 3 to 20 characters, lowercase letters, numbers or _." };
   if (!displayName) return { error: "Pick a display name." };
 
-  const update: Record<string, string | null> = { username, display_name: displayName, bio };
+  const gpMode = String(form.get("gp_feed_mode") ?? "my_games");
+  const update: Record<string, string | null> = {
+    username,
+    display_name: displayName,
+    bio,
+    gp_feed_mode: ["my_games", "picked", "all"].includes(gpMode) ? gpMode : "my_games",
+  };
 
   const avatar = form.get("avatar");
   if (avatar instanceof File && avatar.size > 0) {
@@ -163,7 +169,8 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
 
   const { error } = await supabase.from("profiles").update(update).eq("id", me);
   if (error) {
-    if (error.code === "23505") return { error: "That username is taken." };
+    if (error.code === "23505") return { error: "That G Token is taken." };
+    if (error.hint === "username_cooldown") return { error: error.message };
     return { error: "Could not save. Try again." };
   }
 
@@ -189,6 +196,21 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
       .insert(games.map((g, i) => ({ profile_id: me, game_id: g, position: i })));
   }
 
+  // Games I play (no limit) and GP feed picks
+  await replaceGames(supabase, "profile_games", me, form.getAll("plays"));
+  await replaceGames(supabase, "gp_feed_games", me, form.getAll("gp_game"));
+
   revalidatePath("/", "layout");
   return { ok: true, message: "Saved." };
+}
+
+async function replaceGames(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  table: "profile_games" | "gp_feed_games",
+  me: string,
+  values: FormDataEntryValue[],
+) {
+  const ids = [...new Set(values.map(Number).filter(Boolean))];
+  await supabase.from(table).delete().eq("profile_id", me);
+  if (ids.length) await supabase.from(table).insert(ids.map((game_id) => ({ profile_id: me, game_id })));
 }

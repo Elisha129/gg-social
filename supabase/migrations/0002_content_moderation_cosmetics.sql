@@ -34,6 +34,35 @@ alter table public.profiles
   add column is_verified     boolean not null default false,
   add column verified_at     timestamptz;
 
+-- G TOKEN (username) changes: the first change is allowed 3 months after the
+-- name was set at sign-up, every later change 2 years after the previous one.
+alter table public.profiles
+  add column username_changes    int not null default 0,
+  add column username_changed_at timestamptz not null default now();
+
+create function public.username_next_change(p public.profiles)
+returns timestamptz language sql stable set search_path = '' as $$
+  select p.username_changed_at
+         + case when p.username_changes = 0 then interval '3 months' else interval '2 years' end;
+$$;
+
+create function public.guard_username_change()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if new.username is distinct from old.username then
+    if not public.is_admin() and now() < public.username_next_change(old) then
+      raise exception 'G TOKEN can change again on %', to_char(public.username_next_change(old), 'YYYY-MM-DD')
+        using errcode = 'P0001', hint = 'username_cooldown';
+    end if;
+    new.username_changes := old.username_changes + 1;
+    new.username_changed_at := now();
+  end if;
+  return new;
+end;
+$$;
+create trigger profiles_username_guard before update on public.profiles
+  for each row execute function public.guard_username_change();
+
 -- Players may only edit their own public fields. Status, blue check and
 -- Steam link are changed by admin functions / the server only.
 revoke update on public.profiles from anon, authenticated;
@@ -94,6 +123,39 @@ create index posts_kind_idx on public.posts (kind, created_at desc) where status
 
 alter table public.comments
   add column status text not null default 'visible' check (status in ('visible', 'hidden', 'removed'));
+
+-- GP's are short: 60 seconds max.
+alter table public.posts add constraint posts_gp_length_check
+  check (kind <> 'gp' or (duration_s is not null and duration_s > 0 and duration_s <= 60));
+
+-- Games a player plays (no limit). Content and the GP feed are matched to these.
+create table public.profile_games (
+  profile_id  uuid   not null references public.profiles (id) on delete cascade,
+  game_id     bigint not null references public.games (id) on delete cascade,
+  added_at    timestamptz not null default now(),
+  primary key (profile_id, game_id)
+);
+alter table public.profile_games enable row level security;
+create policy "read" on public.profile_games for select using (true);
+create policy "write own" on public.profile_games for all to authenticated
+  using ((select auth.uid()) = profile_id) with check ((select auth.uid()) = profile_id);
+
+-- What the player wants to watch in the GP feed.
+--   my_games = games from profile_games, picked = games in gp_feed_games, all = everything
+alter table public.profiles
+  add column gp_feed_mode text not null default 'my_games' check (gp_feed_mode in ('my_games', 'picked', 'all'));
+grant update (gp_feed_mode) on public.profiles to authenticated;
+
+create table public.gp_feed_games (
+  profile_id  uuid   not null references public.profiles (id) on delete cascade,
+  game_id     bigint not null references public.games (id) on delete cascade,
+  primary key (profile_id, game_id)
+);
+alter table public.gp_feed_games enable row level security;
+create policy "read own" on public.gp_feed_games for select to authenticated
+  using ((select auth.uid()) = profile_id);
+create policy "write own" on public.gp_feed_games for all to authenticated
+  using ((select auth.uid()) = profile_id) with check ((select auth.uid()) = profile_id);
 
 -- Who watched a GP (for view counts and later recommendations).
 create table public.post_views (
@@ -162,7 +224,7 @@ create policy "media delete own" on storage.objects for delete to authenticated
 -- Moderation
 -- ---------------------------------------------------------------------------
 
--- Words that trigger an automatic suspension. Admins manage the list.
+-- Words that flag content for admin review. Admins manage the list.
 create table public.banned_words (
   word        text primary key check (word = lower(word) and word ~ '^[[:alnum:] ]+$' and char_length(word) between 2 and 40),
   created_at  timestamptz not null default now()
@@ -210,7 +272,8 @@ alter table public.moderation_actions enable row level security;
 create policy "admin read" on public.moderation_actions for select to authenticated
   using ((select public.is_admin()));
 
--- Auto-moderation: bad language hides the content and suspends the account.
+-- Auto-moderation: bad language is flagged for an admin. Nothing is hidden or
+-- suspended automatically; the admin decides (admin_set_status / admin_set_content_status).
 create function public.auto_moderate()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare
@@ -222,12 +285,8 @@ begin
   where lower(new.body) ~ ('(^|[^[:alnum:]])' || w.word || '([^[:alnum:]]|$)');
 
   if hits is not null then
-    execute format('update public.%I set status = ''hidden'' where id = $1', tg_table_name) using new.id;
     insert into public.moderation_flags (profile_id, source, target_type, target_id, excerpt, matched_words)
     values (new.author_id, 'auto', target, new.id::text, left(new.body, 500), hits);
-    update public.profiles
-      set status = 'suspended', status_reason = 'Inappropriate language', suspended_until = null
-      where id = new.author_id and status = 'active';
   end if;
   return null;
 end;
@@ -385,7 +444,7 @@ insert into public.rarities (id, name, weight, sort) values
 
 create table public.cosmetics (
   id          bigint generated always as identity primary key,
-  slot        text not null check (slot in ('frame', 'banner', 'name_color', 'badge', 'background')),
+  slot        text not null check (slot in ('frame', 'background', 'name_color', 'badge', 'effect')),
   name        text not null,
   rarity_id   text not null references public.rarities (id),
   asset       jsonb not null default '{}',   -- colours / image url, read by the UI
@@ -482,8 +541,7 @@ declare
   drop_every constant int := 3;   -- one drop per 3 pieces of content
   n int;
 begin
-  -- Re-read: auto-moderation may have hidden it a moment ago.
-  if (select status from public.posts where id = new.id) <> 'visible' then return null; end if;
+  if new.status <> 'visible' then return null; end if;
   select count(*) into n from public.posts where author_id = new.author_id and status = 'visible';
   if n = 1 or n % drop_every = 0 then   -- first post gives a drop right away
     perform public.roll_drop(new.author_id, new.id);
@@ -491,27 +549,32 @@ begin
   return null;
 end;
 $$;
--- Named so it runs after auto-moderation (triggers fire alphabetically).
 create trigger posts_zz_drop after insert on public.posts
   for each row execute function public.drop_on_post();
 
--- Starter catalogue.
+-- Starter catalogue (frame = avatar frame, background = profile background,
+-- effect = animated profile effect).
 insert into public.cosmetics (slot, name, rarity_id, asset) values
   ('frame', 'Grid Line', 'common', '{"color": "#2C2550"}'),
   ('frame', 'Frost Edge', 'common', '{"color": "#F4F2FF"}'),
   ('frame', 'Cyan Pulse', 'epic', '{"color": "#19E6FF"}'),
   ('frame', 'Violet Rift', 'epic', '{"color": "#8B3DFF"}'),
   ('frame', 'Final Boss', 'legendary', '{"color": "#C8FF2E", "animated": true}'),
-  ('banner', 'Night Lobby', 'common', '{"from": "#110D1F", "to": "#1A1530"}'),
-  ('banner', 'Arena Grid', 'common', '{"pattern": "grid", "color": "#2C2550"}'),
-  ('banner', 'Cyber Dusk', 'epic', '{"pattern": "grid", "color": "#19E6FF"}'),
-  ('banner', 'Respawn Point', 'epic', '{"pattern": "scan", "color": "#8B3DFF"}'),
-  ('banner', 'Hall of Fame', 'legendary', '{"pattern": "corridor", "color": "#C8FF2E"}'),
+  ('background', 'Night Lobby', 'common', '{"from": "#110D1F", "to": "#1A1530"}'),
+  ('background', 'Arena Grid', 'common', '{"pattern": "grid", "color": "#2C2550"}'),
+  ('background', 'Cyber Dusk', 'epic', '{"pattern": "grid", "color": "#19E6FF"}'),
+  ('background', 'Respawn Point', 'epic', '{"pattern": "scan", "color": "#8B3DFF"}'),
+  ('background', 'Hall of Fame', 'legendary', '{"pattern": "corridor", "color": "#C8FF2E"}'),
   ('name_color', 'Muted Ghost', 'common', '{"color": "#A7A1C7"}'),
+  ('name_color', 'Frost', 'common', '{"color": "#F4F2FF"}'),
   ('name_color', 'Laser Cyan', 'epic', '{"color": "#19E6FF"}'),
   ('name_color', 'Volt', 'legendary', '{"color": "#C8FF2E"}'),
   ('badge', 'Rookie', 'common', '{"glyph": "rookie"}'),
   ('badge', 'Respawned', 'common', '{"glyph": "respawn"}'),
   ('badge', 'Clutch', 'epic', '{"glyph": "clutch"}'),
   ('badge', 'Speedrunner', 'epic', '{"glyph": "speed"}'),
-  ('badge', 'Ace', 'legendary', '{"glyph": "ace"}');
+  ('badge', 'Ace', 'legendary', '{"glyph": "ace"}'),
+  ('effect', 'Scanlines', 'common', '{"effect": "scanlines"}'),
+  ('effect', 'Pixel Rain', 'epic', '{"effect": "pixel-rain"}'),
+  ('effect', 'Glitch', 'epic', '{"effect": "glitch"}'),
+  ('effect', 'Level Up', 'legendary', '{"effect": "level-up"}');

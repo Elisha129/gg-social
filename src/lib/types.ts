@@ -6,6 +6,9 @@ export type Profile = {
   avatar_url: string | null;
   steam_id64: string | null;
   is_verified: boolean;
+  username_changes: number;
+  username_changed_at: string;
+  gp_feed_mode: "my_games" | "picked" | "all";
   status: "active" | "suspended" | "banned";
   status_reason: string | null;
   created_at: string;

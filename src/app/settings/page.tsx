@@ -11,12 +11,15 @@ export default async function SettingsPage() {
   if (!me) redirect("/login");
   const supabase = await createClient();
 
-  const [profile, platforms, games, myPlatforms, myGames] = await Promise.all([
+  const [profile, platforms, games, myPlatforms, myGames, played, gpGames, nextChange] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", me).single<Profile>(),
     supabase.from("platforms").select("*").order("sort"),
     supabase.from("games").select("id, name, slug, steam_appid").order("name"),
     supabase.from("profile_platforms").select("platform_id, handle").eq("profile_id", me),
     supabase.from("profile_favorite_games").select("game_id").eq("profile_id", me).order("position"),
+    supabase.from("profile_games").select("game_id").eq("profile_id", me),
+    supabase.from("gp_feed_games").select("game_id").eq("profile_id", me),
+    supabase.from("profiles").select("next:username_next_change").eq("id", me).single(),
   ]);
   if (!profile.data) redirect("/login");
 
@@ -29,6 +32,9 @@ export default async function SettingsPage() {
         games={(games.data ?? []) as Game[]}
         myPlatforms={Object.fromEntries((myPlatforms.data ?? []).map((p) => [p.platform_id, p.handle ?? ""]))}
         myGames={(myGames.data ?? []).map((g) => g.game_id as number)}
+        played={(played.data ?? []).map((g) => g.game_id as number)}
+        gpGames={(gpGames.data ?? []).map((g) => g.game_id as number)}
+        usernameNextChange={(nextChange.data as { next: string } | null)?.next ?? null}
       />
     </div>
   );
