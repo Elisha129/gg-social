@@ -24,7 +24,7 @@ export function SignupForm() {
         <input name="display_name" required maxLength={40} className="field" placeholder="Eden" />
       </label>
       <label className="block space-y-1.5">
-        <span className="cap">Username</span>
+        <span className="cap">G Token</span>
         <input
           name="username"
           required
@@ -34,7 +34,7 @@ export function SignupForm() {
           className="field font-mono"
           placeholder="eden_gg"
         />
-        <span className="text-xs text-muted">Lowercase letters, numbers and _ · 3 to 20</span>
+        <span className="text-xs text-muted">Your unique handle · lowercase, numbers, _ · first change allowed after 3 months</span>
       </label>
       <label className="block space-y-1.5">
         <span className="cap">Email</span>

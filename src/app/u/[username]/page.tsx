@@ -5,6 +5,7 @@ import { Avatar } from "@/components/Avatar";
 import { ComingSoon } from "@/components/ComingSoon";
 import { FollowButton } from "@/components/FollowButton";
 import { PostCard } from "@/components/PostCard";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { hydratePosts } from "@/lib/data";
 import { num } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -27,18 +28,19 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
   if (!profile) notFound();
   const isMe = me === profile.id;
 
-  const [platforms, favs, followers, following, posts, iFollow, followsMe] = await Promise.all([
+  const [platforms, favs, followers, following, posts, iFollow, followsMe, plays] = await Promise.all([
     supabase.from("profile_platforms").select("handle, platforms(id, name, sort)").eq("profile_id", profile.id),
     supabase.from("profile_favorite_games").select("position, games(id, name)").eq("profile_id", profile.id).order("position"),
     supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", profile.id),
     supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", profile.id),
-    supabase.from("post_feed").select("*").eq("author_id", profile.id).order("created_at", { ascending: false }).limit(30),
+    supabase.from("post_feed").select("*").eq("kind", "post").eq("author_id", profile.id).order("created_at", { ascending: false }).limit(30),
     me && !isMe
       ? supabase.from("follows").select("follower_id").eq("follower_id", me).eq("following_id", profile.id).maybeSingle()
       : Promise.resolve({ data: null }),
     me && !isMe
       ? supabase.from("follows").select("follower_id").eq("follower_id", profile.id).eq("following_id", me).maybeSingle()
       : Promise.resolve({ data: null }),
+    supabase.from("profile_games").select("games(id, name)").eq("profile_id", profile.id),
   ]);
 
   type PlatformRow = { handle: string | null; platforms: { id: string; name: string; sort: number } | null };
@@ -47,6 +49,10 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
     .filter((p) => p.platforms)
     .sort((a, b) => a.platforms!.sort - b.platforms!.sort);
   const gameList = ((favs.data ?? []) as unknown as FavRow[]).filter((f) => f.games);
+  const favIds = new Set(gameList.map((f) => f.games!.id));
+  const playList = ((plays.data ?? []) as unknown as { games: { id: number; name: string } | null }[])
+    .map((p) => p.games!)
+    .filter((g) => g && !favIds.has(g.id));
   const postViews = await hydratePosts(supabase, (posts.data ?? []) as FeedPost[], me);
 
   const stats = [
@@ -64,6 +70,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
             <div className="min-w-0 flex-1 space-y-1">
               <h1 className="font-display text-3xl font-black break-words italic" dir="auto">
                 {profile.display_name}
+                {profile.is_verified && <VerifiedBadge className="ms-2 inline-block size-6 align-middle" />}
               </h1>
               <p className="font-mono text-sm text-muted">@{profile.username}</p>
               {profile.bio && (
@@ -114,6 +121,19 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
                 {gameList.map((f) => (
                   <li key={f.games!.id} className="chip cut-sm text-cyan">
                     {f.games!.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {playList.length > 0 && (
+            <div className="space-y-2">
+              <h2 className="cap">Also plays</h2>
+              <ul className="flex flex-wrap gap-2">
+                {playList.map((g) => (
+                  <li key={g.id} className="chip cut-sm text-muted">
+                    {g.name}
                   </li>
                 ))}
               </ul>

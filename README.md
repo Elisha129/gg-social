@@ -19,7 +19,7 @@ leaderboard, Steam link. The tables for these already exist (empty) so they plug
 ### 1. Supabase
 
 1. Create a free project at [supabase.com](https://supabase.com/dashboard).
-2. **SQL Editor → New query**, paste all of [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), press **Run**.
+2. **SQL Editor → New query**: paste and **Run** each file in [`supabase/migrations/`](supabase/migrations) in order (`0001`, then `0002`).
 3. **Authentication → Sign In / Providers → Email**: for class demos you can turn off *Confirm email*
    so sign-up works instantly. If you keep it on, set **Authentication → URL Configuration → Site URL**
    to your Vercel address.
@@ -34,6 +34,15 @@ leaderboard, Steam link. The tables for these already exist (empty) so they plug
 3. Deploy. Every pull request now gets its own preview link.
 
 Changed the variables later? Redeploy, since they are baked into the build.
+
+### 3. Make yourself admin
+
+Sign up on the site, then in the Supabase SQL editor:
+
+```sql
+insert into public.admins (profile_id)
+select id from public.profiles where username = 'YOUR_USERNAME';
+```
 
 ## Run on your computer
 
@@ -51,6 +60,9 @@ Or run Supabase locally with Docker: `npx supabase start`, then use the URL and 
 | --- | --- |
 | Players | `profiles` (incl. `steam_id64`), `platforms`, `profile_platforms`, `games` (incl. `steam_appid`), `profile_favorite_games` |
 | Social | `posts`, `post_likes`, `comments`, `follows`; views `friends`, `post_feed` |
+| Content | `posts.kind` = `post` (POST'S), `gp` (GP'S, short gameplay videos), `story` (24 h); `post_views`; storage bucket `media` |
+| Moderation | `admins`, `banned_words`, `moderation_flags` (what they wrote), `moderation_actions` (audit log), `verification_requests` (blue check); admin functions `admin_stats`, `admin_set_status`, `admin_set_verified`, `admin_set_content_status`, `admin_verification_candidates` |
+| Cosmetics | `rarities` (Common 80 / Epic 19 / Legendary 1), `cosmetics`, `player_cosmetics`, `profile_loadout`; a drop every 25 gg received (`drop_settings`, each gg counted once, own gg never) |
 | Later: Steam + score | `player_games` (hours), `game_achievements` (global rarity), `player_achievements`, `skill_scores` (`score`, `percentile`, `player_type`, `model_version`) |
 
 Row level security is on for every table: everyone signed in can read, and players can only change their own rows.

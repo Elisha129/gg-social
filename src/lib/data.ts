@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FeedPost, Game, PostView, ProfileLite } from "./types";
 
-export const PROFILE_LITE = "id, username, display_name, avatar_url";
+export const PROFILE_LITE = "id, username, display_name, avatar_url, is_verified";
 
 /** Adds author, game and "did I like it" to raw feed rows. */
 export async function hydratePosts(

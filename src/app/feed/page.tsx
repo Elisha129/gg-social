@@ -14,22 +14,34 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   const me = await getUserId();
   const supabase = await createClient();
 
-  let query = supabase.from("post_feed").select("*").order("created_at", { ascending: false }).limit(50);
+  let query = supabase.from("post_feed").select("*").eq("kind", "post").order("created_at", { ascending: false }).limit(50);
   if (tab === "following" && me) {
     const { data: f } = await supabase.from("follows").select("following_id").eq("follower_id", me);
     query = query.in("author_id", [me, ...(f ?? []).map((r) => r.following_id)]);
   }
 
-  const [{ data: rows }, { data: games }] = await Promise.all([
+  const [{ data: rows }, { data: games }, { data: mine }] = await Promise.all([
     query,
     supabase.from("games").select("id, name").order("name"),
+    supabase.from("profiles").select("status, status_reason").eq("id", me ?? "").maybeSingle(),
   ]);
+  const blocked = mine && mine.status !== "active";
   const posts = await hydratePosts(supabase, (rows ?? []) as FeedPost[], me);
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_280px]">
       <div className="space-y-4">
-        <PostComposer games={games ?? []} />
+        {blocked ? (
+          <div className="panel space-y-1" role="status">
+            <p className="cap text-cyan">{mine.status === "banned" ? "Account banned" : "Account suspended"}</p>
+            <p>
+              You can browse, but you cannot post, comment, give gg or follow
+              {mine.status_reason ? ` · Reason: ${mine.status_reason}` : ""}.
+            </p>
+          </div>
+        ) : (
+          <PostComposer games={games ?? []} />
+        )}
         <div className="flex gap-1 border-b border-line" role="tablist">
           {(["all", "following"] as const).map((t) => (
             <Link

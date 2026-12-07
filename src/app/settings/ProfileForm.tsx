@@ -14,17 +14,31 @@ export function ProfileForm({
   games,
   myPlatforms,
   myGames,
+  played,
+  gpGames,
+  usernameNextChange,
 }: {
   profile: Profile;
   platforms: Platform[];
   games: Game[];
   myPlatforms: Record<string, string>;
   myGames: number[];
+  played: number[];
+  gpGames: number[];
+  usernameNextChange: string | null;
 }) {
   const [state, action] = useActionState(updateProfile, {} as FormState);
   const [picked, setPicked] = useState<string[]>(Object.keys(myPlatforms));
   const [favs, setFavs] = useState<number[]>(myGames);
   const [preview, setPreview] = useState<string | null>(null);
+  const [plays, setPlays] = useState<number[]>(played);
+  const [gpMode, setGpMode] = useState(profile.gp_feed_mode);
+  const [gpPicked, setGpPicked] = useState<number[]>(gpGames);
+  const [now] = useState(() => Date.now());
+  const tokenLocked = usernameNextChange ? new Date(usernameNextChange).getTime() > now : false;
+  const nextDate = usernameNextChange
+    ? new Date(usernameNextChange).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+    : "";
 
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -32,7 +46,44 @@ export function ProfileForm({
     <form action={action} className="space-y-6">
       <section className="panel space-y-4">
         <h2 className="cap">Basics</h2>
-        <div className="flex items-center gap-4">
+        <section className="panel space-y-4">
+        <div className="flex items-baseline justify-between">
+          <h2 className="cap">Games I play</h2>
+          <span className="num text-sm text-cyan">{plays.length}</span>
+        </div>
+        <p className="text-sm text-muted">Your feed and GP&apos;s are matched to these.</p>
+        <GameChips games={games} name="plays" selected={plays} onToggle={(id) => setPlays(toggle(plays, id))} />
+      </section>
+
+      <section className="panel space-y-4">
+        <h2 className="cap">GP&apos;s feed</h2>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What to show in GP's">
+          {(
+            [
+              ["my_games", "Games I play"],
+              ["picked", "Games I pick"],
+              ["all", "Everything"],
+            ] as const
+          ).map(([v, label]) => (
+            <label key={v} className={`chip cut-sm cursor-pointer ${gpMode === v ? "bg-cyan/10 text-cyan" : ""}`}>
+              <input
+                type="radio"
+                name="gp_feed_mode"
+                value={v}
+                checked={gpMode === v}
+                onChange={() => setGpMode(v)}
+                className="sr-only"
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        <div hidden={gpMode !== "picked"}>
+          <GameChips games={games} name="gp_game" selected={gpPicked} onToggle={(id) => setGpPicked(toggle(gpPicked, id))} />
+        </div>
+      </section>
+
+      <div className="flex items-center gap-4">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={preview} alt="" className="cut-sm size-24 object-cover" />
@@ -59,15 +110,23 @@ export function ProfileForm({
           <input name="display_name" required maxLength={40} defaultValue={profile.display_name} className="field" dir="auto" />
         </label>
         <label className="block space-y-1.5">
-          <span className="cap">Username</span>
+          <span className="cap">G Token</span>
           <input
             name="username"
             required
             pattern="[a-z0-9_]{3,20}"
             defaultValue={profile.username}
+            readOnly={tokenLocked}
             autoCapitalize="none"
-            className="field font-mono"
+            className={`field font-mono ${tokenLocked ? "text-muted" : ""}`}
           />
+          <span className="block text-xs text-muted">
+            {tokenLocked
+              ? `Locked. Your next change opens on ${nextDate}.`
+              : profile.username_changes === 0
+                ? "You can change it now. After that, the next change opens in 2 years."
+                : "You can change it now. The next change opens 2 years later."}
+          </span>
         </label>
         <label className="block space-y-1.5">
           <span className="cap">Bio</span>
@@ -149,5 +208,31 @@ export function ProfileForm({
         {state.ok && <p className="text-sm text-cyan">{state.message}</p>}
       </div>
     </form>
+  );
+}
+
+function GameChips({
+  games,
+  name,
+  selected,
+  onToggle,
+}: {
+  games: Game[];
+  name: string;
+  selected: number[];
+  onToggle: (id: number) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {games.map((g) => {
+        const on = selected.includes(g.id);
+        return (
+          <label key={g.id} className={`chip cut-sm cursor-pointer select-none ${on ? "bg-cyan/10 text-cyan" : ""}`}>
+            <input type="checkbox" name={name} value={g.id} checked={on} onChange={() => onToggle(g.id)} className="sr-only" />
+            {g.name}
+          </label>
+        );
+      })}
+    </div>
   );
 }
