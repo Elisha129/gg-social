@@ -427,8 +427,8 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- Cosmetics: profile customisation unlocked by posting.
--- Every DROP_EVERY pieces of content = one drop. Rarity roll 80 / 19 / 1.
+-- Cosmetics: profile customisation unlocked by gg received.
+-- Rarity roll 80 / 19 / 1.
 -- ---------------------------------------------------------------------------
 
 create table public.rarities (
@@ -535,22 +535,57 @@ end;
 $$;
 revoke execute on function public.roll_drop(uuid, bigint) from public, anon, authenticated;
 
-create function public.drop_on_post()
+-- Drops are earned from gg (likes) received, not from posting.
+-- Every gg a player receives counts once (unlike + like again does not count twice,
+-- and liking your own content never counts). Every GG_PER_DROP counted gg = one drop.
+create table public.drop_settings (
+  id          boolean primary key default true check (id),
+  gg_per_drop int not null default 25 check (gg_per_drop > 0)
+);
+insert into public.drop_settings default values;
+alter table public.drop_settings enable row level security;
+create policy "read" on public.drop_settings for select using (true);
+create policy "admin write" on public.drop_settings for update to authenticated
+  using ((select public.is_admin())) with check ((select public.is_admin()));
+
+create table public.gg_ledger (
+  post_id      bigint not null,
+  liker_id     uuid   not null,
+  receiver_id  uuid   not null references public.profiles (id) on delete cascade,
+  counted_at   timestamptz not null default now(),
+  primary key (post_id, liker_id)
+);
+create index gg_ledger_receiver_idx on public.gg_ledger (receiver_id);
+alter table public.gg_ledger enable row level security;
+create policy "read" on public.gg_ledger for select using (true);
+
+alter table public.profiles add column gg_earned int not null default 0;
+
+create function public.drop_on_gg()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare
-  drop_every constant int := 3;   -- one drop per 3 pieces of content
-  n int;
+  owner uuid;
+  total int;
+  per int := (select gg_per_drop from public.drop_settings);
 begin
-  if new.status <> 'visible' then return null; end if;
-  select count(*) into n from public.posts where author_id = new.author_id and status = 'visible';
-  if n = 1 or n % drop_every = 0 then   -- first post gives a drop right away
-    perform public.roll_drop(new.author_id, new.id);
+  select author_id into owner from public.posts where id = new.post_id;
+  if owner is null or owner = new.profile_id then return null; end if;
+
+  insert into public.gg_ledger (post_id, liker_id, receiver_id)
+  values (new.post_id, new.profile_id, owner)
+  on conflict do nothing;
+  if not found then return null; end if;   -- this gg was already counted once
+
+  update public.profiles set gg_earned = gg_earned + 1 where id = owner
+  returning gg_earned into total;
+  if total % per = 0 then
+    perform public.roll_drop(owner, new.post_id);
   end if;
   return null;
 end;
 $$;
-create trigger posts_zz_drop after insert on public.posts
-  for each row execute function public.drop_on_post();
+create trigger post_likes_drop after insert on public.post_likes
+  for each row execute function public.drop_on_gg();
 
 -- Starter catalogue (frame = avatar frame, background = profile background,
 -- effect = animated profile effect).

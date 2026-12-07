@@ -62,7 +62,7 @@ Or run Supabase locally with Docker: `npx supabase start`, then use the URL and 
 | Social | `posts`, `post_likes`, `comments`, `follows`; views `friends`, `post_feed` |
 | Content | `posts.kind` = `post` (POST'S), `gp` (GP'S, short gameplay videos), `story` (24 h); `post_views`; storage bucket `media` |
 | Moderation | `admins`, `banned_words`, `moderation_flags` (what they wrote), `moderation_actions` (audit log), `verification_requests` (blue check); admin functions `admin_stats`, `admin_set_status`, `admin_set_verified`, `admin_set_content_status`, `admin_verification_candidates` |
-| Cosmetics | `rarities` (Common 80 / Epic 19 / Legendary 1), `cosmetics`, `player_cosmetics`, `profile_loadout`; a drop on the first post and every 3rd |
+| Cosmetics | `rarities` (Common 80 / Epic 19 / Legendary 1), `cosmetics`, `player_cosmetics`, `profile_loadout`; a drop every 25 gg received (`drop_settings`, each gg counted once, own gg never) |
 | Later: Steam + score | `player_games` (hours), `game_achievements` (global rarity), `player_achievements`, `skill_scores` (`score`, `percentile`, `player_type`, `model_version`) |
 
 Row level security is on for every table: everyone signed in can read, and players can only change their own rows.
