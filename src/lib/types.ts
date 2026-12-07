@@ -5,18 +5,30 @@ export type Profile = {
   bio: string | null;
   avatar_url: string | null;
   steam_id64: string | null;
+  is_verified: boolean;
+  status: "active" | "suspended" | "banned";
+  status_reason: string | null;
   created_at: string;
 };
 
-export type ProfileLite = Pick<Profile, "id" | "username" | "display_name" | "avatar_url">;
+export type ProfileLite = Pick<Profile, "id" | "username" | "display_name" | "avatar_url" | "is_verified">;
 
 export type Game = { id: number; name: string; slug: string; steam_appid: number | null };
 export type Platform = { id: string; name: string; sort: number };
 
+export type ContentKind = "post" | "gp" | "story";
+
 export type FeedPost = {
   id: number;
   author_id: string;
+  kind: ContentKind;
   body: string;
+  media_url: string | null;
+  media_type: "image" | "video" | null;
+  thumbnail_url: string | null;
+  expires_at: string | null;
+  status: "visible" | "hidden" | "removed";
+  view_count: number;
   game_id: number | null;
   created_at: string;
   like_count: number;

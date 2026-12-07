@@ -4,6 +4,7 @@ import { timeAgo, num } from "@/lib/format";
 import type { PostView } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { LikeButton } from "./LikeButton";
+import { VerifiedBadge } from "./VerifiedBadge";
 
 export function PostCard({ post, myId, linkToPost = true }: { post: PostView; myId: string | null; linkToPost?: boolean }) {
   const a = post.author;
@@ -17,6 +18,7 @@ export function PostCard({ post, myId, linkToPost = true }: { post: PostView; my
           <Link href={a ? `/u/${a.username}` : "#"} className="font-bold hover:underline">
             {a?.display_name ?? "Player"}
           </Link>
+          {a?.is_verified && <VerifiedBadge />}
           {a && (
             <span className="font-mono text-xs text-muted">
               @{a.username}
@@ -25,6 +27,9 @@ export function PostCard({ post, myId, linkToPost = true }: { post: PostView; my
           <span className="text-xs text-muted">· {timeAgo(post.created_at)}</span>
           {post.game && <span className="chip cut-sm ms-auto text-xs text-cyan">{post.game.name}</span>}
         </header>
+        {post.status !== "visible" && (
+          <p className="cap text-cyan">Hidden by moderation · only you can see this</p>
+        )}
         <p className="whitespace-pre-wrap break-words leading-relaxed" dir="auto">
           {post.body}
         </p>

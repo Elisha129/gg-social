@@ -5,6 +5,7 @@ import { Avatar } from "@/components/Avatar";
 import { ComingSoon } from "@/components/ComingSoon";
 import { FollowButton } from "@/components/FollowButton";
 import { PostCard } from "@/components/PostCard";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { hydratePosts } from "@/lib/data";
 import { num } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -32,7 +33,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
     supabase.from("profile_favorite_games").select("position, games(id, name)").eq("profile_id", profile.id).order("position"),
     supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", profile.id),
     supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", profile.id),
-    supabase.from("post_feed").select("*").eq("author_id", profile.id).order("created_at", { ascending: false }).limit(30),
+    supabase.from("post_feed").select("*").eq("kind", "post").eq("author_id", profile.id).order("created_at", { ascending: false }).limit(30),
     me && !isMe
       ? supabase.from("follows").select("follower_id").eq("follower_id", me).eq("following_id", profile.id).maybeSingle()
       : Promise.resolve({ data: null }),
@@ -64,6 +65,7 @@ export default async function ProfilePage({ params }: PageProps<"/u/[username]">
             <div className="min-w-0 flex-1 space-y-1">
               <h1 className="font-display text-3xl font-black break-words italic" dir="auto">
                 {profile.display_name}
+                {profile.is_verified && <VerifiedBadge className="ms-2 inline-block size-6 align-middle" />}
               </h1>
               <p className="font-mono text-sm text-muted">@{profile.username}</p>
               {profile.bio && (

@@ -94,7 +94,7 @@ export async function deletePost(postId: number) {
 export async function toggleLike(postId: number, like: boolean) {
   const me = await requireUser();
   const supabase = await createClient();
-  if (like) await supabase.from("post_likes").upsert({ post_id: postId, profile_id: me });
+  if (like) await supabase.from("post_likes").upsert({ post_id: postId, profile_id: me }, { ignoreDuplicates: true });
   else await supabase.from("post_likes").delete().eq("post_id", postId).eq("profile_id", me);
   revalidatePath("/feed");
   revalidatePath(`/post/${postId}`);
@@ -125,7 +125,7 @@ export async function toggleFollow(targetId: string, follow: boolean) {
   const me = await requireUser();
   if (me === targetId) return;
   const supabase = await createClient();
-  if (follow) await supabase.from("follows").upsert({ follower_id: me, following_id: targetId });
+  if (follow) await supabase.from("follows").upsert({ follower_id: me, following_id: targetId }, { ignoreDuplicates: true });
   else await supabase.from("follows").delete().eq("follower_id", me).eq("following_id", targetId);
   revalidatePath("/u/[username]", "page");
   revalidatePath("/feed");
