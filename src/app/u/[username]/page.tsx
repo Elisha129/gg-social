@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { BottleCap, monogram } from "@/components/BottleCap";
 import { CountUp } from "@/components/CountUp";
+import { AllyButton } from "@/components/AllyButton";
 import { FollowButton } from "@/components/FollowButton";
+import { OnAirPlayer } from "@/components/OnAir";
 import { GameArt } from "@/components/GameArt";
 import { PlayerCard } from "@/components/PlayerCard";
 import { PostCard } from "@/components/PostCard";
@@ -13,6 +15,7 @@ import { Sparkline } from "@/components/Sparkline";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { getDropProgress, getScores, hydratePosts } from "@/lib/data";
 import { compact } from "@/lib/format";
+import { isOnAir } from "@/lib/onair";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost, Profile } from "@/lib/types";
 
@@ -41,7 +44,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   if (!profile) notFound();
   const isMe = me === profile.id;
 
-  const [platforms, favs, followers, following, posts, iFollow, followsMe, plays, scores, drop, myPostIds] = await Promise.all([
+  const [platforms, favs, followers, following, posts, iFollow, followsMe, plays, scores, drop, myPostIds, allyCount, bond] = await Promise.all([
     supabase.from("profile_platforms").select("handle, platforms(id, name, sort)").eq("profile_id", profile.id),
     supabase.from("profile_favorite_games").select("position, games(id, name)").eq("profile_id", profile.id).order("position"),
     supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", profile.id),
@@ -53,7 +56,13 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
     getScores(supabase),
     getDropProgress(supabase, profile.id),
     supabase.from("posts").select("id").eq("author_id", profile.id).limit(500),
+    supabase.from("allies").select("*", { count: "exact", head: true }).eq("status", "accepted").or(`requester_id.eq.${profile.id},addressee_id.eq.${profile.id}`),
+    me && !isMe
+      ? supabase.from("allies").select("requester_id, status").or(`and(requester_id.eq.${me},addressee_id.eq.${profile.id}),and(requester_id.eq.${profile.id},addressee_id.eq.${me})`).maybeSingle()
+      : Promise.resolve({ data: null }),
   ]);
+  const allyState = !bond.data ? "none" : bond.data.status === "accepted" ? "allies" : bond.data.requester_id === me ? "sent" : "received";
+  const onAir = isOnAir(profile.on_air_since) && profile.on_air_url;
 
   type PlatformRow = { handle: string | null; platforms: { id: string; name: string; sort: number } | null };
   type FavRow = { position: number; games: { id: number; name: string } | null };
@@ -77,7 +86,10 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       Edit profile
     </Link>
   ) : me ? (
-    <FollowButton targetId={profile.id} following={Boolean(iFollow.data)} followsMe={Boolean(followsMe.data)} />
+    <div className="flex gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+      <FollowButton targetId={profile.id} following={Boolean(iFollow.data)} followsMe={Boolean(followsMe.data)} />
+      <AllyButton targetId={profile.id} state={allyState} />
+    </div>
   ) : null;
 
   return (
@@ -100,7 +112,10 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         <div className="min-w-0">
           {/* Identity */}
           <section className="relative -mt-12 flex flex-wrap items-end gap-x-5 gap-y-4 px-1 sm:-mt-20 sm:px-6">
-            <Avatar profile={profile} size="2xl" ring="story" />
+            <div className="relative">
+              <Avatar profile={profile} size="2xl" ring="story" />
+              {onAir && <span className="onair-tag absolute -bottom-1 left-1/2 -translate-x-1/2">On air</span>}
+            </div>
             <div className="min-w-0 flex-1 pb-2">
               <div className="flex min-w-0 items-center gap-3">
                 <h1 className="type-poster truncate text-5xl sm:text-7xl" dir="auto">
@@ -115,6 +130,12 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             </div>
             <div className="w-full sm:w-auto sm:pb-3 [&>*]:w-full sm:[&>*]:w-auto">{action}</div>
           </section>
+
+          {onAir && (
+            <div className="mt-8">
+              <OnAirPlayer url={profile.on_air_url!} title={profile.on_air_title ?? null} since={profile.on_air_since!} />
+            </div>
+          )}
 
           {profile.bio && (
             <p className="mt-5 max-w-prose px-1 text-[16px] leading-relaxed whitespace-pre-wrap text-frost/90 sm:px-6" dir="auto">
@@ -139,8 +160,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
               )}
               {!score && <p className="text-center text-xs text-muted">Link Steam to get ranked.</p>}
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div data-spot className="glass col-span-2 flex items-end justify-between gap-4 rounded-[28px] p-5">
+            <div className="grid grid-cols-3 gap-3">
+              <div data-spot className="glass col-span-3 flex items-end justify-between gap-4 rounded-[28px] p-5">
                 <div>
                   <p className="eyebrow">gg received</p>
                   <CountUp value={drop.total} className="num mt-2 block text-5xl leading-none" />
@@ -151,10 +172,11 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
               {[
                 { label: "Followers", value: followers.count ?? 0 },
                 { label: "Following", value: following.count ?? 0 },
+                { label: "Allies", value: allyCount.count ?? 0 },
               ].map((s) => (
-                <div key={s.label} data-spot className="glass rounded-[28px] p-5">
+                <div key={s.label} data-spot className="glass min-w-0 rounded-[28px] p-4 sm:p-5">
                   <p className="eyebrow">{s.label}</p>
-                  <CountUp value={s.value} className="num mt-2 block text-4xl leading-none" />
+                  <CountUp value={s.value} className={`num mt-2 block text-3xl leading-none sm:text-4xl ${s.label === "Allies" ? "text-cyan" : ""}`} />
                 </div>
               ))}
             </div>

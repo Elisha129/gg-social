@@ -6,7 +6,7 @@ import { toggleFollow } from "@/app/actions";
 export function FollowButton({ targetId, following, followsMe }: { targetId: string; following: boolean; followsMe: boolean }) {
   const [on, setOn] = useOptimistic(following);
   const [pending, startTransition] = useTransition();
-  const label = on ? (followsMe ? "Friends" : "Following") : followsMe ? "Follow back" : "Follow";
+  const label = on ? "Following" : followsMe ? "Follow back" : "Follow";
 
   return (
     <button

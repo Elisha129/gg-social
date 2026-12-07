@@ -43,7 +43,7 @@ export function cleanSearch(q: string) {
 }
 
 export type Ping = {
-  kind: "gg" | "reply" | "follow";
+  kind: "gg" | "reply" | "follow" | "ally";
   at: string;
   who: ProfileLite | null;
   postId?: number;
@@ -55,7 +55,7 @@ export async function getPings(supabase: SupabaseClient, me: string, limit = 40)
   const { data: mine } = await supabase.from("posts").select("id, body").eq("author_id", me).limit(200);
   const ids = (mine ?? []).map((p) => p.id);
   const bodies = new Map((mine ?? []).map((p) => [p.id, p.body as string]));
-  const [likes, replies, follows] = await Promise.all([
+  const [likes, replies, follows, allies] = await Promise.all([
     ids.length
       ? supabase.from("post_likes").select("post_id, profile_id, created_at").in("post_id", ids).neq("profile_id", me).order("created_at", { ascending: false }).limit(limit)
       : Promise.resolve({ data: [] as { post_id: number; profile_id: string; created_at: string }[] }),
@@ -63,11 +63,13 @@ export async function getPings(supabase: SupabaseClient, me: string, limit = 40)
       ? supabase.from("comments").select("post_id, author_id, body, created_at").in("post_id", ids).neq("author_id", me).order("created_at", { ascending: false }).limit(limit)
       : Promise.resolve({ data: [] as { post_id: number; author_id: string; body: string; created_at: string }[] }),
     supabase.from("follows").select("follower_id, created_at").eq("following_id", me).order("created_at", { ascending: false }).limit(limit),
+    supabase.from("allies").select("addressee_id, accepted_at").eq("requester_id", me).eq("status", "accepted").order("accepted_at", { ascending: false }).limit(limit),
   ]);
   const raw: (Omit<Ping, "who"> & { whoId: string })[] = [
     ...(likes.data ?? []).map((l) => ({ kind: "gg" as const, at: l.created_at, whoId: l.profile_id, postId: l.post_id, text: bodies.get(l.post_id) })),
     ...(replies.data ?? []).map((c) => ({ kind: "reply" as const, at: c.created_at, whoId: c.author_id, postId: c.post_id, text: c.body })),
     ...(follows.data ?? []).map((f) => ({ kind: "follow" as const, at: f.created_at, whoId: f.follower_id })),
+    ...(allies.data ?? []).map((a) => ({ kind: "ally" as const, at: a.accepted_at as string, whoId: a.addressee_id as string })),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, limit);

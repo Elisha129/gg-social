@@ -6,6 +6,8 @@ import { RightRail } from "@/components/RightRail";
 import { StoriesRow } from "@/components/StoriesRow";
 import { Ticker } from "@/components/Ticker";
 import { getDropProgress, getScores, hydratePosts, PROFILE_LITE } from "@/lib/data";
+import { onAirCutoff } from "@/lib/onair";
+import { Avatar } from "@/components/Avatar";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost, ProfileLite } from "@/lib/types";
 
@@ -24,7 +26,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   let query = supabase.from("post_feed").select("*").eq("kind", "post").order("created_at", { ascending: false }).limit(50);
   if (tab === "following" && me) query = query.in("author_id", [me, ...followingIds]);
 
-  const [{ data: rows }, { data: games }, { data: mine }, { data: stories }, scores, drop, { data: tagged }] = await Promise.all([
+  const [{ data: rows }, { data: games }, { data: mine }, { data: stories }, scores, drop, { data: tagged }, { data: onAir }] = await Promise.all([
     query,
     supabase.from("games").select("id, name").order("name"),
     supabase.from("profiles").select(`${PROFILE_LITE}, status, status_reason`).eq("id", me ?? "").maybeSingle(),
@@ -32,7 +34,9 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
     getScores(supabase),
     me ? getDropProgress(supabase, me) : Promise.resolve({ total: 0, per: 25, into: 0, left: 25 }),
     supabase.from("post_feed").select("game_id").not("game_id", "is", null).order("created_at", { ascending: false }).limit(200),
+    supabase.from("profiles").select(`${PROFILE_LITE}, on_air_title`).gt("on_air_since", onAirCutoff()).not("on_air_url", "is", null).order("on_air_since", { ascending: false }).limit(12),
   ]);
+  const live = (onAir ?? []) as (ProfileLite & { on_air_title: string | null })[];
   const blocked = mine && mine.status !== "active";
   const posts = await hydratePosts(supabase, (rows ?? []) as FeedPost[], me);
 
@@ -87,6 +91,34 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
             ]}
           />
         </div>
+
+        {live.length > 0 && (
+          <section className="mb-6">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="flex items-center gap-2 font-mono text-xs font-bold tracking-[0.2em] text-pink uppercase">
+                <span className="live-dot size-1.5 rounded-full bg-pink shadow-[0_0_10px_#ff2e88]" />
+                On air · {live.length}
+              </p>
+              <Link href="/onair" className="eyebrow hover:text-frost">All →</Link>
+            </div>
+            <ul className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+              {live.map((p) => (
+                <li key={p.id} className="shrink-0">
+                  <Link href={`/u/${p.username}`} data-spot className="glass press flex w-64 items-center gap-3 rounded-[22px] p-3 ring-1 ring-pink/30">
+                    <span className="relative">
+                      <Avatar profile={p} size="lg" ring="story" />
+                      <span className="onair-tag absolute -bottom-1.5 left-1/2 -translate-x-1/2 scale-90">Live</span>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-frost">{p.display_name}</span>
+                      <span className="block truncate text-xs text-muted">{p.on_air_title ?? "Live now"}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <StoriesRow me={(mine as ProfileLite | null) ?? null} people={tray} />
 

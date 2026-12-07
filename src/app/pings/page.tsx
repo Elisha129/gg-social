@@ -3,13 +3,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
-import { getDropProgress, getPings, splitPings, type Ping } from "@/lib/data";
+import { acceptAlly, declineAlly } from "@/app/actions";
+import { getDropProgress, getPings, PROFILE_LITE, splitPings, type Ping } from "@/lib/data";
+import type { ProfileLite } from "@/lib/types";
 import { ago } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Pings" };
 
-const VERB: Record<Ping["kind"], string> = { gg: "gave you gg", reply: "replied", follow: "followed you" };
+const VERB: Record<Ping["kind"], string> = { gg: "gave you gg", reply: "replied", follow: "followed you", ally: "is now your ally" };
 
 type Row = Ping & { others: Ping["who"][] };
 
@@ -37,7 +39,15 @@ export default async function PingsPage() {
   const me = await getUserId();
   if (!me) redirect("/login");
   const supabase = await createClient();
-  const [pings, drop] = await Promise.all([getPings(supabase, me, 60), getDropProgress(supabase, me)]);
+  const [pings, drop, { data: asks }] = await Promise.all([
+    getPings(supabase, me, 60),
+    getDropProgress(supabase, me),
+    supabase.from("allies").select("requester_id, created_at").eq("addressee_id", me).eq("status", "pending").order("created_at", { ascending: false }).limit(30),
+  ]);
+  const askIds = (asks ?? []).map((a) => a.requester_id as string);
+  const { data: askers } = askIds.length ? await supabase.from("profiles").select(PROFILE_LITE).in("id", askIds) : { data: [] };
+  const askerMap = new Map(((askers ?? []) as ProfileLite[]).map((p) => [p.id, p]));
+  const requests = (asks ?? []).map((a) => ({ at: a.created_at as string, who: askerMap.get(a.requester_id as string) })).filter((r) => r.who);
   const { today, earlier } = splitPings(pings);
   const groups = [
     { title: "Today", items: fold(today) },
@@ -73,7 +83,42 @@ export default async function PingsPage() {
         </div>
       </section>
 
-      {groups.length === 0 ? (
+      {requests.length > 0 && (
+        <section className="mt-8">
+          <h2 className="eyebrow mb-2 flex items-center gap-2 text-cyan">
+            Ally requests
+            <span className="num rounded-full bg-cyan/15 px-1.5 text-[11px] text-cyan ring-1 ring-cyan/40">{requests.length}</span>
+          </h2>
+          <ul className="space-y-2">
+            {requests.map((r) => (
+              <li key={r.who!.id} data-spot className="glass flex flex-wrap items-center gap-3 rounded-[20px] p-3.5 ring-1 ring-cyan/25">
+                <Link href={`/u/${r.who!.username}`} className="flex min-w-0 flex-1 items-center gap-3">
+                  <Avatar profile={r.who!} size="sm" />
+                  <span className="min-w-0 text-sm">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate font-bold" dir="auto">{r.who!.display_name}</span>
+                      {r.who!.is_verified && <VerifiedBadge />}
+                    </span>
+                    <span className="block text-muted">wants to be your ally · {ago(r.at)}</span>
+                  </span>
+                </Link>
+                <span className="flex gap-2">
+                  <form action={acceptAlly}>
+                    <input type="hidden" name="from" value={r.who!.id} />
+                    <button className="press rounded-full bg-cyan/15 px-4 py-2 font-display text-[11px] font-black tracking-[0.1em] text-cyan uppercase ring-1 ring-inset ring-cyan/50 hover:bg-cyan/25">Accept</button>
+                  </form>
+                  <form action={declineAlly}>
+                    <input type="hidden" name="from" value={r.who!.id} />
+                    <button className="press rounded-full px-4 py-2 font-display text-[11px] font-black tracking-[0.1em] text-muted uppercase hover:text-frost">Decline</button>
+                  </form>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {groups.length === 0 && requests.length === 0 ? (
         <div className="py-16 text-center">
           <p className="type-title text-4xl">No pings yet.</p>
           <p className="mt-2 text-muted">Post something. The gg will come.</p>
@@ -109,6 +154,7 @@ export default async function PingsPage() {
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
                       {p.kind === "gg" && <span className="grid h-6 place-items-center rounded-full px-2 font-display text-[11px] font-black text-white shadow-[0_0_12px_rgb(255_46_136/.5)] [background:linear-gradient(135deg,#ff2e88,#b07bff)]">gg</span>}
+                      {p.kind === "ally" && <span className="grid h-6 place-items-center rounded-full bg-cyan/15 px-2 font-mono text-[10px] font-bold text-cyan ring-1 ring-cyan/40">ALLY</span>}
                       {p.kind === "follow" && <span className="grid h-6 place-items-center rounded-full bg-cyan/15 px-2 font-mono text-[10px] font-bold text-cyan ring-1 ring-cyan/40">NEW</span>}
                       <span className="font-mono text-xs text-muted">{ago(p.at)}</span>
                     </span>
