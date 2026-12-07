@@ -1,69 +1,54 @@
-import Image from "next/image";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Logo } from "@/components/Logo";
+import { getUserId } from "@/lib/supabase/server";
 
-export default function Home() {
+const FEATURES = [
+  { cap: "Profile", title: "One player card", text: "Your platforms, your favourite games, your story. Steam, PlayStation, Xbox and more in one place." },
+  { cap: "Feed", title: "Share the GG", text: "Post wins, tips and clips. Give gg to the plays that earned it." },
+  { cap: "Squad", title: "Find your people", text: "Follow players, become friends, and build a squad that plays what you play." },
+];
+
+export default async function Home() {
+  if (await getUserId()) redirect("/feed");
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <div className="space-y-16 py-6 sm:py-12">
+      <section className="grid items-center gap-10 md:grid-cols-[1.2fr_1fr]">
+        <div className="space-y-6">
+          <p className="cap text-cyan">Social network for players</p>
+          <h1 className="font-display text-5xl leading-[0.95] font-black italic sm:text-7xl" style={{ fontStretch: "115%" }}>
+            Earn the GG.
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="font-display text-2xl font-extrabold text-cyan italic sm:text-3xl">Every game. One rank.</p>
+          <p className="max-w-prose text-lg text-muted">
+            Meet players across every game and platform. Share what you play, follow the people who play it well.
           </p>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/signup" className="btn-primary">
+              Create your player card
+            </Link>
+            <Link href="/login" className="btn-ghost">
+              Log in
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+        <Logo className="mx-auto h-auto w-2/3 max-w-sm md:w-full" />
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-3">
+        {FEATURES.map((f) => (
+          <div key={f.title} className="panel space-y-2">
+            <p className="cap text-cyan">{f.cap}</p>
+            <h2 className="font-display text-xl font-extrabold">{f.title}</h2>
+            <p className="text-muted">{f.text}</p>
+          </div>
+        ))}
+      </section>
+
+      <p className="text-center text-sm text-muted">
+        Coming next: a skill score built from your achievements, not your hours.
+      </p>
     </div>
   );
 }
