@@ -24,7 +24,6 @@ export default async function Home() {
         eyebrow="Season 1 · the social network for players"
         title="Every game."
         accent="One rank."
-        lead="Post your plays, drop your GP's, collect caps. Every gg you get counts."
         scroll
       >
         <div className="flex flex-wrap gap-3">
@@ -35,21 +34,6 @@ export default async function Home() {
             Log in
           </Link>
         </div>
-        <dl className="grid max-w-md grid-cols-3 gap-2">
-          {[
-            ["GP's", "60s", "max"],
-            ["Drops", "25", "gg each"],
-            ["Rarity", "1%", "legendary"],
-          ].map(([k, v, s]) => (
-            <div key={k} data-spot className="glass rounded-2xl px-4 py-3">
-              <dt className="font-mono text-[10px] tracking-[0.2em] text-muted uppercase">{k}</dt>
-              <dd className="mt-1 flex items-baseline gap-1.5">
-                <span className="num text-2xl text-frost">{v}</span>
-                <span className="font-mono text-[11px] text-muted">{s}</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
       </AuthShell>
 
       <div className="relative z-10 mt-20 -mx-4 sm:mx-0">
