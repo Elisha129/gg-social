@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { createClient, getUserId } from "@/lib/supabase/server";
+import type { Game, Platform, Profile } from "@/lib/types";
+import { ProfileForm } from "./ProfileForm";
+
+export const metadata: Metadata = { title: "Settings" };
+
+export default async function SettingsPage() {
+  const me = await getUserId();
+  if (!me) redirect("/login");
+  const supabase = await createClient();
+
+  const [profile, platforms, games, myPlatforms, myGames] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", me).single<Profile>(),
+    supabase.from("platforms").select("*").order("sort"),
+    supabase.from("games").select("id, name, slug, steam_appid").order("name"),
+    supabase.from("profile_platforms").select("platform_id, handle").eq("profile_id", me),
+    supabase.from("profile_favorite_games").select("game_id").eq("profile_id", me).order("position"),
+  ]);
+  if (!profile.data) redirect("/login");
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <h1 className="font-display text-4xl font-black italic">Your player card</h1>
+      <ProfileForm
+        profile={profile.data}
+        platforms={(platforms.data ?? []) as Platform[]}
+        games={(games.data ?? []) as Game[]}
+        myPlatforms={Object.fromEntries((myPlatforms.data ?? []).map((p) => [p.platform_id, p.handle ?? ""]))}
+        myGames={(myGames.data ?? []).map((g) => g.game_id as number)}
+      />
+    </div>
+  );
+}
