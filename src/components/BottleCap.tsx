@@ -1,34 +1,36 @@
-/** Rotation shelf patch: crimped round cap with a monogram/icon and a small label under it. */
+import { GameArt } from "./GameArt";
+
+/** Rotation shelf patch: crimped metal cap. Games carry their cover art; platforms and player type are enamel. */
 export function BottleCap({
   label,
   mark,
   tone = "game",
   sub,
+  game,
 }: {
   label: string;
   mark: string;
   tone?: "game" | "platform" | "type";
   sub?: string;
+  game?: string;
 }) {
-  const face =
-    tone === "type"
-      ? "bg-cyan text-void"
-      : tone === "platform"
-        ? "bg-frost text-void"
-        : "bg-raised text-frost";
+  const rim = tone === "type" ? "cap-metal-pink" : tone === "platform" ? "cap-metal-cyan" : "cap-metal";
   return (
-    <li className="flex w-[76px] shrink-0 flex-col items-center gap-2 text-center">
-      <span className="cap-patch grid size-[68px] place-items-center bg-line-hi">
-        <span className={`cap-patch grid size-[62px] place-items-center ${face}`}>
-          <span className="grid size-[48px] place-items-center rounded-full" style={{ boxShadow: "inset 0 0 0 1px rgb(8 7 15 / .18)" }}>
-            <span className="font-display text-[19px] leading-none font-black uppercase" style={{ fontStretch: "75%" }}>
+    <li className="group flex w-[92px] shrink-0 flex-col items-center gap-2.5 text-center">
+      <span className={`cap-patch ${rim} grid size-[84px] place-items-center transition-transform duration-300 ease-[var(--ease-out)] group-hover:-translate-y-1.5 group-hover:rotate-[8deg]`} style={{ filter: "drop-shadow(0 10px 14px rgb(8 7 15 / .7))" }}>
+        <span className="relative grid size-[64px] place-items-center overflow-hidden rounded-full bg-void" style={{ boxShadow: "inset 0 2px 6px rgb(0 0 0 / .7), 0 0 0 2px rgb(255 255 255 / .25)" }}>
+          {game ? (
+            <GameArt name={game} className="absolute inset-0 size-full" />
+          ) : (
+            <span className={`font-display text-[22px] leading-none font-black uppercase ${tone === "type" ? "text-pink glow-pink" : "text-cyan glow-cyan"}`} style={{ fontStretch: "75%" }}>
               {mark}
             </span>
-          </span>
+          )}
+          <span aria-hidden className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_20%,rgb(255_255_255/.35),transparent_45%)]" />
         </span>
       </span>
       <span className="w-full">
-        <span className="block truncate text-[11px] leading-tight font-bold">{label}</span>
+        <span className="block truncate text-[12px] leading-tight font-bold">{label}</span>
         {sub && <span className="block truncate font-mono text-[10px] text-muted">{sub}</span>}
       </span>
     </li>

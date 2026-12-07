@@ -5,7 +5,7 @@ import { Avatar } from "./Avatar";
 /** Stories tray: circles, Cyan ring = new, Line ring = seen. Your own first with a "+". */
 export function StoriesRow({ me, people }: { me: ProfileLite | null; people: { profile: ProfileLite; seen: boolean }[] }) {
   return (
-    <div className="no-scrollbar -mx-4 flex snap-x gap-4 overflow-x-auto px-4 pt-1 pb-3 sm:mx-0 sm:px-5">
+    <div className="no-scrollbar -mx-4 flex snap-x gap-5 overflow-x-auto px-4 pt-2 pb-4 sm:mx-0 sm:px-5">
       <div className="flex w-[68px] shrink-0 snap-start flex-col items-center gap-2">
         <span className="relative">
           <Avatar profile={me} size="lg" ring="seen" />

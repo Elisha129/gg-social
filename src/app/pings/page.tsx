@@ -46,21 +46,31 @@ export default async function PingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="type-poster text-7xl sm:text-8xl">Pings</h1>
+      <p className="eyebrow">What happened while you played</p>
+      <h1 className="type-poster mt-2 text-8xl sm:text-[140px]">Pings<span className="text-holo">.</span></h1>
 
-      <section className="card mt-6 flex items-center gap-4 p-4">
-        <span className="cap-patch grid size-12 shrink-0 place-items-center bg-line-hi">
-          <span className="cap-patch grid size-[44px] place-items-center bg-raised font-pixel text-sm text-cyan">?</span>
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-base font-black tracking-wide uppercase">Next drop</p>
-          <p className="text-sm text-muted">{drop.left} more gg on your posts unlocks a cosmetic.</p>
+      <section className="relative mt-6 overflow-hidden rounded-[28px] p-6 ring-1 ring-frost/15" style={{ background: "linear-gradient(135deg, rgb(255 46 136 / .22), rgb(139 61 255 / .22) 50%, rgb(25 230 255 / .14))" }}>
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-30 mix-blend-color-dodge [background:repeating-linear-gradient(115deg,rgb(255_255_255/.08)_0_1px,transparent_1px_6px)]" />
+        <div className="relative flex items-center gap-5">
+          <div className="relative grid size-24 shrink-0 place-items-center">
+            <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden>
+              <circle cx="50" cy="50" r="44" fill="none" stroke="rgb(8 7 15 / .5)" strokeWidth="7" />
+              <circle cx="50" cy="50" r="44" fill="none" stroke="#ff2e88" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${(drop.into / drop.per) * 276} 276`} style={{ filter: "drop-shadow(0 0 6px #ff2e88)" }} />
+            </svg>
+            <span className="cap-patch cap-metal grid size-14 place-items-center">
+              <span className="grid size-10 place-items-center rounded-full bg-void font-pixel text-lg text-cyan">?</span>
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="type-title text-3xl">Next drop</p>
+            <p className="mt-1 text-sm text-frost/80">{drop.left} more gg on your posts unlocks a random cosmetic. 1 in 100 is Legendary.</p>
+          </div>
+          {/* GG Pink: the one key number on this screen */}
+          <span className="num glow-pink hidden text-5xl text-pink sm:block">
+            {drop.into}
+            <span className="text-xl text-frost/60">/{drop.per}</span>
+          </span>
         </div>
-        {/* GG Pink: the one key number on this screen */}
-        <span className="num text-3xl text-pink">
-          {drop.into}
-          <span className="text-base text-muted">/{drop.per}</span>
-        </span>
       </section>
 
       {groups.length === 0 ? (
@@ -72,10 +82,10 @@ export default async function PingsPage() {
         groups.map((g) => (
           <section key={g.title} className="mt-8">
             <h2 className="eyebrow mb-2">{g.title}</h2>
-            <ul className="border-t border-line">
+            <ul className="space-y-2">
               {g.items.map((p, i) => (
-                <li key={i} className="hair">
-                  <Link href={p.postId ? `/post/${p.postId}` : p.who ? `/u/${p.who.username}` : "#"} className="flex items-start gap-3 px-1 py-3 hover:bg-surface/40">
+                <li key={i} className="reveal" style={{ ["--i" as string]: i }}>
+                  <Link href={p.postId ? `/post/${p.postId}` : p.who ? `/u/${p.who.username}` : "#"} data-spot className="glass flex items-start gap-3 rounded-[20px] p-3.5 hover:bg-frost/5">
                     <span className="relative shrink-0">
                       <Avatar profile={p.who} size="sm" />
                       {p.others[0] !== undefined && (
@@ -98,7 +108,8 @@ export default async function PingsPage() {
                       )}
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
-                      {p.kind === "gg" && <span className="grid h-6 place-items-center rounded-full bg-cyan px-2 font-display text-[11px] font-black text-void">gg</span>}
+                      {p.kind === "gg" && <span className="grid h-6 place-items-center rounded-full px-2 font-display text-[11px] font-black text-white shadow-[0_0_12px_rgb(255_46_136/.5)] [background:linear-gradient(135deg,#ff2e88,#b07bff)]">gg</span>}
+                      {p.kind === "follow" && <span className="grid h-6 place-items-center rounded-full bg-cyan/15 px-2 font-mono text-[10px] font-bold text-cyan ring-1 ring-cyan/40">NEW</span>}
                       <span className="font-mono text-xs text-muted">{ago(p.at)}</span>
                     </span>
                   </Link>

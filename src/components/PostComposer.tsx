@@ -38,7 +38,7 @@ export function PostComposer({
 
   const left = MAX - len;
   return (
-    <form ref={formRef} action={action} className="hair flex gap-3 px-4 py-4 sm:px-5" id="compose">
+    <form ref={formRef} action={action} data-spot className="glass flex gap-3.5 rounded-[22px] p-4 sm:p-5" id="compose">
       <Avatar profile={me} />
       <div className="min-w-0 flex-1">
         <label htmlFor="body" className="sr-only">
@@ -58,7 +58,7 @@ export function PostComposer({
           className="w-full resize-none bg-transparent pt-2.5 text-lg text-frost placeholder:text-muted/70 focus:outline-none"
         />
         {open && (
-          <div className="rise mt-2 flex flex-wrap items-center gap-3 border-t border-line pt-3">
+          <div className="rise mt-2 flex flex-wrap items-center gap-3 border-t border-frost/10 pt-3">
             <label className="sr-only" htmlFor="game_id">
               Game
             </label>
@@ -66,7 +66,7 @@ export function PostComposer({
               id="game_id"
               name="game_id"
               defaultValue=""
-              className="h-9 rounded-full bg-raised px-3 font-mono text-xs font-bold tracking-wider text-cyan uppercase focus:outline-none"
+              className="h-9 rounded-full bg-void/50 px-3 font-mono text-xs font-bold tracking-wider text-cyan uppercase ring-1 ring-cyan/30 focus:outline-none"
             >
               <option value="">+ Tag a game</option>
               {games.map((g) => (
@@ -79,7 +79,9 @@ export function PostComposer({
               {left < 200 ? left : ""}
             </span>
             {state.error && <p className="w-full text-sm text-frost">{state.error}</p>}
-            <SubmitButton pendingText="Posting">Post</SubmitButton>
+            <SubmitButton pendingText="Posting" className="press h-10 rounded-full px-6 font-display text-sm font-black tracking-[0.1em] text-white uppercase shadow-[0_0_24px_rgb(255_46_136/.45)] disabled:opacity-50 [background:linear-gradient(135deg,#ff2e88,#b07bff)]">
+              Post
+            </SubmitButton>
           </div>
         )}
       </div>

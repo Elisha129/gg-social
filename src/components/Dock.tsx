@@ -44,8 +44,7 @@ export function Dock({ me }: { me: ProfileLite | null }) {
 
   const active = (href: string) => path === href || path.startsWith(href + "/");
   const meHref = me ? `/u/${me.username}` : "/settings";
-  const onGps = path.startsWith("/gps");
-
+  
   return (
     <>
       <nav
@@ -56,7 +55,7 @@ export function Dock({ me }: { me: ProfileLite | null }) {
           transform: hidden && !sheet ? "translateY(140%)" : undefined,
         }}
       >
-        <ul className={`flex h-16 w-full max-w-[440px] items-center justify-between rounded-full px-2 ${onGps ? "bg-void/70 backdrop-blur-xl" : "dock-glass"}`}>
+        <ul data-spot className="glass flex h-[68px] w-full max-w-[460px] items-center justify-between rounded-full px-2 shadow-[0_20px_50px_-12px_rgb(8_7_15/.9),0_0_40px_-10px_rgb(139_61_255/.45)]">
           {ITEMS.map((it) =>
             it.href === "+" ? (
               <li key="+">
@@ -65,7 +64,8 @@ export function Dock({ me }: { me: ProfileLite | null }) {
                   aria-label="Create"
                   aria-expanded={sheet}
                   onClick={() => setSheet((s) => !s)}
-                  className="press grid size-12 place-items-center rounded-full bg-frost text-void hover:bg-white"
+                  className="press grid size-[52px] place-items-center rounded-full text-white shadow-[0_0_30px_rgb(255_46_136/.55),inset_0_1px_0_rgb(255_255_255/.4)]"
+                  style={{ background: "linear-gradient(135deg, #ff2e88 0%, #b07bff 100%)" }}
                 >
                   <svg viewBox="0 0 24 24" className={`size-6 transition-transform duration-200 ${sheet ? "rotate-45" : ""}`} aria-hidden>
                     <path d="M12 4v16M4 12h16" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" />
@@ -77,13 +77,13 @@ export function Dock({ me }: { me: ProfileLite | null }) {
                 <Link
                   href={it.href}
                   aria-current={active(it.href) ? "page" : undefined}
-                  className={`press relative flex h-12 min-w-14 items-center justify-center px-3 font-display text-[15px] font-black tracking-[0.06em] uppercase ${
-                    active(it.href) ? "text-frost" : "text-muted hover:text-frost"
+                  className={`press relative flex h-11 min-w-14 items-center justify-center rounded-full px-3.5 font-display text-[15px] font-black tracking-[0.06em] uppercase transition-colors ${
+                    active(it.href) ? "bg-frost/10 text-frost" : "text-muted hover:text-frost"
                   }`}
                   style={{ fontStretch: "80%" }}
                 >
                   {it.label}
-                  {active(it.href) && <span aria-hidden className="absolute bottom-1.5 left-1/2 size-1 -translate-x-1/2 bg-cyan" />}
+                  {active(it.href) && <span aria-hidden className="absolute -bottom-[7px] left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-full bg-cyan shadow-[0_0_12px_rgb(25_230_255/.9)]" />}
                 </Link>
               </li>
             ),
@@ -120,7 +120,7 @@ function CreateSheet({ onClose }: { onClose: () => void }) {
         className="absolute inset-x-0 mx-auto w-full max-w-[440px] px-3"
         style={{ bottom: "calc(env(safe-area-inset-bottom) + 92px)", animation: "rise 280ms var(--ease-out) both" }}
       >
-        <div className="cut bg-surface p-2" style={{ boxShadow: "inset 0 0 0 1px var(--color-line)" }}>
+        <div data-spot className="glass rounded-[28px] bg-[#120f22]/95 p-2 shadow-[0_30px_80px_-20px_rgb(8_7_15/.95)]">
           <p className="eyebrow px-3 pt-2 pb-1">Create</p>
           <ul>
             {CREATE.map((c, i) => {
@@ -128,7 +128,7 @@ function CreateSheet({ onClose }: { onClose: () => void }) {
                 <>
                   <span className="font-mono text-xs text-muted">0{i + 1}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="type-title block text-3xl">{c.title}</span>
+                    <span className={`type-title block text-4xl ${c.ready ? "text-holo" : ""}`}>{c.title}</span>
                     <span className="block text-sm text-muted">{c.hint}</span>
                   </span>
                   {c.ready ? (
@@ -143,11 +143,11 @@ function CreateSheet({ onClose }: { onClose: () => void }) {
               return (
                 <li key={c.key}>
                   {c.ready && c.href ? (
-                    <Link href={c.href} onClick={onClose} className="press flex items-center gap-4 px-3 py-3 hover:bg-raised">
+                    <Link href={c.href} onClick={onClose} className="press flex items-center gap-4 rounded-[20px] px-4 py-3.5 hover:bg-frost/5">
                       {inner}
                     </Link>
                   ) : (
-                    <div aria-disabled className="flex items-center gap-4 px-3 py-3 opacity-60">
+                    <div aria-disabled className="flex items-center gap-4 rounded-[20px] px-4 py-3.5 opacity-60">
                       {inner}
                     </div>
                   )}

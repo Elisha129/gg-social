@@ -36,10 +36,33 @@ body {
   color: var(--color-frost);
   font-family: var(--font-sans);
   background-color: var(--color-void);
+}
+
+/* v4 atmosphere: fixed aurora + fading purple grid + film grain. Sits behind everything. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(60vw 50vh at 8% -10%, rgb(139 61 255 / 0.28), transparent 70%),
+    radial-gradient(50vw 45vh at 105% 15%, rgb(255 46 136 / 0.16), transparent 70%),
+    radial-gradient(60vw 50vh at 60% 115%, rgb(25 230 255 / 0.10), transparent 70%),
+    var(--color-void);
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image:
-    linear-gradient(rgb(139 61 255 / 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(139 61 255 / 0.07) 1px, transparent 1px);
-  background-size: 56px 56px;
+    linear-gradient(rgb(139 61 255 / 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(139 61 255 / 0.09) 1px, transparent 1px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 56px 56px, 56px 56px, 160px 160px;
+  mask-image: radial-gradient(120% 80% at 50% 0%, black 30%, transparent 85%);
 }
 
 :focus-visible {
@@ -213,3 +236,136 @@ body {
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ===========================================================================
+   v4 "Arena Premium": depth, light, holo. Brand limits relaxed on purpose
+   (user's call 07/12): gradients, glow and more Pink are allowed as accents.
+   =========================================================================== */
+
+@theme {
+  --color-violet-hi: #b07bff;
+  --gradient-holo: linear-gradient(100deg, #ff2e88 0%, #b07bff 45%, #19e6ff 100%);
+}
+
+/* Glass panel with a gradient hairline edge and a pointer spotlight. */
+@utility glass {
+  position: relative;
+  background:
+    radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgb(176 123 255 / 0.10), transparent 60%),
+    linear-gradient(180deg, rgb(34 28 61 / 0.62), rgb(17 13 31 / 0.55));
+  @apply backdrop-blur-xl;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background:
+      radial-gradient(300px circle at var(--mx, -999px) var(--my, -999px), rgb(244 242 255 / 0.55), transparent 60%),
+      linear-gradient(160deg, rgb(244 242 255 / 0.16), rgb(139 61 255 / 0.18) 40%, rgb(44 37 80 / 0.4));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+/* Holo gradient text (Pink -> Violet -> Cyan). */
+@utility text-holo {
+  background: var(--gradient-holo);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility glow-pink {
+  text-shadow: 0 0 24px rgb(255 46 136 / 0.55), 0 0 64px rgb(255 46 136 / 0.25);
+}
+@utility glow-cyan {
+  text-shadow: 0 0 18px rgb(25 230 255 / 0.5);
+}
+
+/* Outlined giant display text (editorial watermark). */
+@utility type-outline {
+  @apply font-display font-black uppercase;
+  font-stretch: 72%;
+  line-height: 0.8;
+  color: transparent;
+  -webkit-text-stroke: 1px rgb(244 242 255 / 0.18);
+}
+
+/* Animated conic ring for unseen stories / live avatars. */
+@utility ring-holo {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 9999px;
+    background: conic-gradient(from var(--ring-a, 0deg), #ff2e88, #b07bff, #19e6ff, #ff2e88);
+    z-index: -1;
+    animation: ring-spin 6s linear infinite;
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  }
+}
+@property --ring-a {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes ring-spin {
+  to { --ring-a: 360deg; }
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@utility marquee {
+  animation: marquee 38s linear infinite;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@utility reveal {
+  animation: fade-up 700ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+@keyframes gg-burst {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.28) rotate(-6deg); }
+  100% { transform: scale(1); }
+}
+@keyframes ping-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.7); }
+}
+@utility live-dot {
+  animation: ping-dot 1.6s ease-in-out infinite;
+}
+
+@keyframes sheen {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+/* Metallic bottle cap face. */
+@utility cap-metal {
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.55), transparent 35%),
+    conic-gradient(from 200deg, #6b5aa8, #f4f2ff, #8b3dff, #2c2550, #b07bff, #f4f2ff, #6b5aa8);
+}
+@utility cap-metal-pink {
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.6), transparent 35%),
+    conic-gradient(from 200deg, #ff2e88, #ffd1e6, #b07bff, #7a1747, #ff2e88);
+}
+@utility cap-metal-cyan {
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.6), transparent 35%),
+    conic-gradient(from 200deg, #19e6ff, #d7fbff, #3d6bff, #0b4a63, #19e6ff);
+}

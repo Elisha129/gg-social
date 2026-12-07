@@ -3,16 +3,32 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { BottleCap, monogram } from "@/components/BottleCap";
+import { CountUp } from "@/components/CountUp";
 import { FollowButton } from "@/components/FollowButton";
+import { GameArt } from "@/components/GameArt";
+import { PlayerCard } from "@/components/PlayerCard";
 import { PostCard } from "@/components/PostCard";
+import { ScoreRing } from "@/components/ScoreRing";
+import { Sparkline } from "@/components/Sparkline";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { getDropProgress, getScores, hydratePosts } from "@/lib/data";
-import { compact, num } from "@/lib/format";
+import { compact } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost, Profile } from "@/lib/types";
 
 export async function generateMetadata({ params }: PageProps<"/u/[username]">): Promise<Metadata> {
   return { title: `@${(await params).username}` };
+}
+
+/** Buckets timestamps into the last `days` days (oldest first). */
+function perDay(dates: string[], days = 14) {
+  const out = new Array(days).fill(0);
+  const now = new Date().setHours(23, 59, 59, 999);
+  for (const d of dates) {
+    const i = days - 1 - Math.floor((now - new Date(d).getTime()) / 86_400_000);
+    if (i >= 0 && i < days) out[i]++;
+  }
+  return out;
 }
 
 export default async function ProfilePage({ params, searchParams }: PageProps<"/u/[username]">) {
@@ -21,205 +37,240 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const me = await getUserId();
   const supabase = await createClient();
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("username", username.toLowerCase())
-    .maybeSingle<Profile>();
+  const { data: profile } = await supabase.from("profiles").select("*").eq("username", username.toLowerCase()).maybeSingle<Profile>();
   if (!profile) notFound();
   const isMe = me === profile.id;
 
-  const [platforms, favs, followers, following, posts, iFollow, followsMe, plays, scores, drop] = await Promise.all([
+  const [platforms, favs, followers, following, posts, iFollow, followsMe, plays, scores, drop, myPostIds] = await Promise.all([
     supabase.from("profile_platforms").select("handle, platforms(id, name, sort)").eq("profile_id", profile.id),
     supabase.from("profile_favorite_games").select("position, games(id, name)").eq("profile_id", profile.id).order("position"),
     supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", profile.id),
     supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", profile.id),
     supabase.from("post_feed").select("*").eq("kind", tab === "gps" ? "gp" : "post").eq("author_id", profile.id).order("created_at", { ascending: false }).limit(30),
-    me && !isMe
-      ? supabase.from("follows").select("follower_id").eq("follower_id", me).eq("following_id", profile.id).maybeSingle()
-      : Promise.resolve({ data: null }),
-    me && !isMe
-      ? supabase.from("follows").select("follower_id").eq("follower_id", profile.id).eq("following_id", me).maybeSingle()
-      : Promise.resolve({ data: null }),
+    me && !isMe ? supabase.from("follows").select("follower_id").eq("follower_id", me).eq("following_id", profile.id).maybeSingle() : Promise.resolve({ data: null }),
+    me && !isMe ? supabase.from("follows").select("follower_id").eq("follower_id", profile.id).eq("following_id", me).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("profile_games").select("games(id, name)").eq("profile_id", profile.id),
-    getScores(supabase, [profile.id]),
+    getScores(supabase),
     getDropProgress(supabase, profile.id),
+    supabase.from("posts").select("id").eq("author_id", profile.id).limit(500),
   ]);
 
   type PlatformRow = { handle: string | null; platforms: { id: string; name: string; sort: number } | null };
   type FavRow = { position: number; games: { id: number; name: string } | null };
-  const platformList = ((platforms.data ?? []) as unknown as PlatformRow[])
-    .filter((p) => p.platforms)
-    .sort((a, b) => a.platforms!.sort - b.platforms!.sort);
+  const platformList = ((platforms.data ?? []) as unknown as PlatformRow[]).filter((p) => p.platforms).sort((a, b) => a.platforms!.sort - b.platforms!.sort);
   const favList = ((favs.data ?? []) as unknown as FavRow[]).filter((f) => f.games).map((f) => f.games!);
   const favIds = new Set(favList.map((g) => g.id));
-  const playList = ((plays.data ?? []) as unknown as { games: { id: number; name: string } | null }[])
-    .map((p) => p.games!)
-    .filter((g) => g && !favIds.has(g.id));
+  const playList = ((plays.data ?? []) as unknown as { games: { id: number; name: string } | null }[]).map((p) => p.games!).filter((g) => g && !favIds.has(g.id));
   const postViews = await hydratePosts(supabase, (posts.data ?? []) as FeedPost[], me);
   const score = scores.get(profile.id);
+  const ranked = [...scores.entries()].sort((a, b) => b[1].score - a[1].score);
+  const rank = ranked.findIndex(([id]) => id === profile.id) + 1 || null;
   const typeLabel = score?.player_type === "skilled" ? "Skilled" : score?.player_type === "persistent" ? "Persistent" : null;
+  const mainGame = favList[0]?.name ?? playList[0]?.name ?? profile.username;
+
+  const ids = (myPostIds.data ?? []).map((p) => p.id);
+  const { data: likeRows } = ids.length ? await supabase.from("post_likes").select("created_at").in("post_id", ids).neq("profile_id", profile.id) : { data: [] };
+  const ggSeries = perDay((likeRows ?? []).map((l) => l.created_at));
+
+  const action = isMe ? (
+    <Link href="/settings" className="press inline-flex h-11 items-center justify-center rounded-full bg-frost/10 px-6 font-display text-sm font-black tracking-[0.1em] uppercase ring-1 ring-frost/20 backdrop-blur-md hover:bg-frost/15">
+      Edit profile
+    </Link>
+  ) : me ? (
+    <FollowButton targetId={profile.id} following={Boolean(iFollow.data)} followsMe={Boolean(followsMe.data)} />
+  ) : null;
 
   return (
-    <div className="mx-auto max-w-3xl">
-      {/* Identity */}
-      <section className="flex items-center gap-4 sm:gap-6">
-        <Avatar profile={profile} size="xl" ring="seen" />
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="type-title truncate text-4xl sm:text-5xl" dir="auto">
-              {profile.display_name}
-            </h1>
-            {profile.is_verified && <VerifiedBadge />}
-          </div>
-          <p className="mt-1 font-mono text-sm text-muted">@{profile.username}</p>
-        </div>
-        <div className="hidden shrink-0 sm:block">
-          {isMe ? (
-            <Link href="/settings" className="btn-ghost btn-sm">
-              Edit profile
-            </Link>
-          ) : me ? (
-            <FollowButton targetId={profile.id} following={Boolean(iFollow.data)} followsMe={Boolean(followsMe.data)} />
-          ) : null}
-        </div>
-      </section>
-
-      {profile.bio && (
-        <p className="mt-5 max-w-prose text-[15px] leading-relaxed whitespace-pre-wrap" dir="auto">
-          {profile.bio}
+    <div className="mx-auto max-w-6xl">
+      {/* Cinematic banner */}
+      <section className="relative -mx-4 -mt-6 h-56 overflow-hidden sm:mx-0 sm:mt-0 sm:h-80 sm:rounded-[32px]">
+        <GameArt name={mainGame} label={false} className="absolute inset-0 size-full scale-110 opacity-90" />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_20%,rgb(8_7_15/.65)_70%,#08070f)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(60%_80%_at_85%_10%,rgb(255_46_136/.25),transparent_70%)]" />
+        <p aria-hidden className="type-outline absolute -right-4 -bottom-6 text-[140px] whitespace-nowrap select-none sm:text-[240px]">
+          {profile.username}
         </p>
-      )}
-
-      <div className="mt-5 sm:hidden">
-        {isMe ? (
-          <Link href="/settings" className="btn-ghost btn-sm w-full">
-            Edit profile
-          </Link>
-        ) : me ? (
-          <FollowButton targetId={profile.id} following={Boolean(iFollow.data)} followsMe={Boolean(followsMe.data)} />
-        ) : null}
-      </div>
-
-      {/* Score + stats */}
-      <section className="mt-8 grid grid-cols-3 border-y border-line sm:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <div className="col-span-3 border-b border-line py-5 sm:col-span-1 sm:border-r sm:border-b-0 sm:pr-6">
-          <p className="eyebrow">GG score</p>
-          <div className="mt-1 flex items-end gap-3">
-            {/* GG Pink: the one key number on this screen */}
-            <span className={`num text-7xl leading-none tracking-tighter ${score ? "text-pink" : "text-muted"}`}>
-              {score ? Math.round(score.score) : "—"}
-            </span>
-            <span className="mb-1.5 space-y-1">
-              {score?.percentile != null && (
-                <span className="block font-mono text-xs font-bold tracking-wider text-cyan">TOP {num(100 - score.percentile)}%</span>
-              )}
-              {typeLabel && (
-                <span className="inline-block px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.14em] text-cyan uppercase" style={{ boxShadow: "inset 0 0 0 1px var(--color-cyan)" }}>
-                  {typeLabel}
-                </span>
-              )}
-            </span>
-          </div>
-          {!score && <p className="mt-2 text-xs text-muted">Not ranked yet. Link Steam to get a score.</p>}
+        <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-void/50 px-3 py-1.5 backdrop-blur-md sm:top-6 sm:left-6">
+          <span className="live-dot size-1.5 rounded-full bg-cyan" />
+          <span className="font-mono text-[10px] tracking-[0.2em] text-frost/85 uppercase">Main · {mainGame}</span>
         </div>
-        {[
-          { label: "gg received", value: drop.total },
-          { label: "Followers", value: followers.count ?? 0 },
-          { label: "Following", value: following.count ?? 0 },
-        ].map((s, i) => (
-          <div key={s.label} className={`py-5 ${i ? "border-l border-line pl-4 sm:pl-6" : "sm:pl-6"}`}>
-            <p className="eyebrow">{s.label}</p>
-            <p className="num mt-2 text-3xl leading-none">{compact(s.value)}</p>
-          </div>
-        ))}
       </section>
 
-      {isMe && (
-        <section className="mt-4 flex items-center gap-4">
-          <span className="eyebrow shrink-0">Next drop</span>
-          <div className="h-[3px] flex-1 bg-line" aria-hidden>
-            <div className="h-full bg-cyan" style={{ width: `${(drop.into / drop.per) * 100}%` }} />
-          </div>
-          <span className="num shrink-0 text-xs">
-            {drop.into}
-            <span className="text-muted"> / {drop.per}</span>
-          </span>
-        </section>
-      )}
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0">
+          {/* Identity */}
+          <section className="relative -mt-12 flex flex-wrap items-end gap-x-5 gap-y-4 px-1 sm:-mt-20 sm:px-6">
+            <Avatar profile={profile} size="2xl" ring="story" />
+            <div className="min-w-0 flex-1 pb-2">
+              <div className="flex min-w-0 items-center gap-3">
+                <h1 className="type-poster truncate text-5xl sm:text-7xl" dir="auto">
+                  {profile.display_name}
+                </h1>
+                {profile.is_verified && <VerifiedBadge className="scale-125" />}
+              </div>
+              <p className="mt-2 font-mono text-sm text-muted">
+                @{profile.username}
+                {rank && <span className="ml-3 text-frost">Rank #{rank}</span>}
+              </p>
+            </div>
+            <div className="w-full sm:w-auto sm:pb-3 [&>*]:w-full sm:[&>*]:w-auto">{action}</div>
+          </section>
 
-      {/* Rotation shelf */}
-      <section className="mt-10">
-        <div className="flex items-baseline justify-between">
-          <h2 className="type-title text-3xl">Rotation</h2>
-          {isMe && (
-            <Link href="/settings" className="eyebrow hover:text-frost">
-              Edit
-            </Link>
+          {profile.bio && (
+            <p className="mt-5 max-w-prose px-1 text-[16px] leading-relaxed whitespace-pre-wrap text-frost/90 sm:px-6" dir="auto">
+              {profile.bio}
+            </p>
           )}
-        </div>
-        {typeLabel || platformList.length || favList.length || playList.length ? (
-          <ul className="no-scrollbar -mx-4 mt-4 flex gap-3 overflow-x-auto px-4 pb-4 sm:mx-0 sm:flex-wrap sm:px-0">
-            {typeLabel && <BottleCap tone="type" mark={typeLabel === "Skilled" ? "SK" : "PS"} label={typeLabel} sub="player type" />}
-            {platformList.map((p) => (
-              <BottleCap key={p.platforms!.id} tone="platform" mark={monogram(p.platforms!.name)} label={p.platforms!.name} sub={p.handle ?? undefined} />
-            ))}
-            {favList.map((g) => (
-              <BottleCap key={g.id} mark={monogram(g.name)} label={g.name} sub="main" />
-            ))}
-            {playList.map((g) => (
-              <BottleCap key={g.id} mark={monogram(g.name)} label={g.name} />
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-3 text-sm text-muted">
-            {isMe ? (
-              <>
-                Empty shelf.{" "}
-                <Link href="/settings" className="text-frost underline underline-offset-4">
-                  Add your games and platforms
-                </Link>
-              </>
-            ) : (
-              "Nothing on the shelf yet."
-            )}
-          </p>
-        )}
-      </section>
 
-      {/* Content */}
-      <section className="mt-6">
-        <div className="flex gap-8 border-b border-line" role="tablist">
-          {(["posts", "gps"] as const).map((t) => (
-            <Link key={t} href={t === "posts" ? `/u/${profile.username}` : `/u/${profile.username}?tab=gps`} role="tab" aria-selected={tab === t} className="tab">
-              {t === "posts" ? "Posts" : "GP's"}
-            </Link>
-          ))}
-        </div>
-        {postViews.length === 0 ? (
-          <p className="py-12 text-center text-muted">{tab === "gps" ? "No GP's yet." : "No posts yet."}</p>
-        ) : tab === "gps" ? (
-          <ul className="mt-1 grid grid-cols-3 gap-1">
-            {postViews.map((g) => (
-              <li key={g.id}>
-                <Link href={`/post/${g.id}`} className="relative block aspect-[9/16] overflow-hidden bg-surface">
-                  {(g.thumbnail_url || g.media_type === "image") && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={(g.thumbnail_url ?? g.media_url)!} alt="" className="size-full object-cover" />
-                  )}
-                  <span className="num absolute bottom-2 left-2 text-xs [text-shadow:0_1px_3px_rgb(8_7_15/.95)]">▶ {compact(g.view_count)}</span>
+          {/* Score + stats */}
+          <section className="mt-8 grid gap-3 sm:grid-cols-[auto_1fr]">
+            <div data-spot className="glass grid place-items-center rounded-[28px] p-5">
+              <ScoreRing score={score?.score ?? null} percentile={score?.percentile ?? null}>
+                <p className="font-mono text-[10px] tracking-[0.24em] text-muted">GG SCORE</p>
+                {/* GG Pink: the hero number on this screen */}
+                {score ? <CountUp value={Math.round(score.score)} className="num glow-pink block text-7xl leading-none tracking-tighter text-pink" /> : <span className="num block text-7xl text-muted">—</span>}
+                {score?.percentile != null && <p className="num mt-1 text-xs text-cyan">TOP {(100 - score.percentile).toFixed(1)}%</p>}
+              </ScoreRing>
+              {typeLabel && (
+                <p className="-mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-[10px] font-bold tracking-[0.2em] text-cyan uppercase ring-1 ring-cyan/50">
+                  <span className="live-dot size-1.5 rounded-full bg-cyan" />
+                  {typeLabel} player
+                </p>
+              )}
+              {!score && <p className="text-center text-xs text-muted">Link Steam to get ranked.</p>}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div data-spot className="glass col-span-2 flex items-end justify-between gap-4 rounded-[28px] p-5">
+                <div>
+                  <p className="eyebrow">gg received</p>
+                  <CountUp value={drop.total} className="num mt-2 block text-5xl leading-none" />
+                  <p className="mt-2 text-xs text-muted">last 14 days</p>
+                </div>
+                <Sparkline data={ggSeries} className="h-16 w-1/2" />
+              </div>
+              {[
+                { label: "Followers", value: followers.count ?? 0 },
+                { label: "Following", value: following.count ?? 0 },
+              ].map((s) => (
+                <div key={s.label} data-spot className="glass rounded-[28px] p-5">
+                  <p className="eyebrow">{s.label}</p>
+                  <CountUp value={s.value} className="num mt-2 block text-4xl leading-none" />
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {isMe && (
+            <section data-spot className="glass mt-3 flex items-center gap-4 rounded-[28px] px-5 py-4">
+              <span className="eyebrow shrink-0">Next drop</span>
+              <div className="flex flex-1 gap-1" aria-hidden>
+                {Array.from({ length: drop.per }, (_, i) => (
+                  <span key={i} className="h-2 flex-1 rounded-full" style={i < drop.into ? { background: `hsl(${330 - (i / drop.per) * 140} 95% 62%)` } : { background: "rgb(44 37 80 / .8)" }} />
+                ))}
+              </div>
+              <span className="num shrink-0 text-sm">
+                {drop.into}
+                <span className="text-muted">/{drop.per}</span>
+              </span>
+            </section>
+          )}
+
+          {/* Rotation shelf */}
+          <section className="mt-12">
+            <div className="flex items-end justify-between">
+              <div>
+                <p className="eyebrow">The shelf</p>
+                <h2 className="type-poster mt-1 text-5xl">Rotation</h2>
+              </div>
+              {isMe && (
+                <Link href="/settings" className="eyebrow hover:text-frost">
+                  Edit →
                 </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="-mx-4 sm:mx-0">
-            {postViews.map((p) => (
-              <PostCard key={p.id} post={p} myId={me} />
-            ))}
+              )}
+            </div>
+            {typeLabel || platformList.length || favList.length || playList.length ? (
+              <div className="relative mt-5">
+                <ul className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pt-2 pb-6 sm:mx-0 sm:flex-wrap sm:px-2">
+                  {typeLabel && <BottleCap tone="type" mark={typeLabel === "Skilled" ? "SK" : "PS"} label={typeLabel} sub="player type" />}
+                  {platformList.map((p) => (
+                    <BottleCap key={p.platforms!.id} tone="platform" mark={monogram(p.platforms!.name)} label={p.platforms!.name} sub={p.handle ?? undefined} />
+                  ))}
+                  {favList.map((g) => (
+                    <BottleCap key={g.id} mark={monogram(g.name)} label={g.name} sub="main" game={g.name} />
+                  ))}
+                  {playList.map((g) => (
+                    <BottleCap key={g.id} mark={monogram(g.name)} label={g.name} game={g.name} />
+                  ))}
+                </ul>
+                {/* the shelf itself */}
+                <div aria-hidden className="h-3 rounded-full bg-[linear-gradient(180deg,rgb(176_123_255/.35),rgb(44_37_80/.6))] shadow-[0_12px_30px_-6px_rgb(139_61_255/.6)]" />
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-muted">
+                {isMe ? (
+                  <>
+                    Empty shelf.{" "}
+                    <Link href="/settings" className="text-frost underline underline-offset-4">
+                      Add your games and platforms
+                    </Link>
+                  </>
+                ) : (
+                  "Nothing on the shelf yet."
+                )}
+              </p>
+            )}
+          </section>
+
+          {/* Content */}
+          <section className="mt-12">
+            <div className="mb-4 inline-flex gap-1 rounded-full bg-void/50 p-1.5 ring-1 ring-frost/10 backdrop-blur-xl" role="tablist">
+              {(["posts", "gps"] as const).map((t) => (
+                <Link
+                  key={t}
+                  href={t === "posts" ? `/u/${profile.username}` : `/u/${profile.username}?tab=gps`}
+                  role="tab"
+                  aria-selected={tab === t}
+                  className={`press rounded-full px-5 py-2 font-display text-sm font-black tracking-[0.1em] uppercase ${tab === t ? "bg-frost text-void" : "text-muted hover:text-frost"}`}
+                >
+                  {t === "posts" ? "Posts" : "GP's"}
+                </Link>
+              ))}
+            </div>
+            {postViews.length === 0 ? (
+              <p className="py-12 text-center text-muted">{tab === "gps" ? "No GP's yet." : "No posts yet."}</p>
+            ) : tab === "gps" ? (
+              <ul className="grid grid-cols-3 gap-2">
+                {postViews.map((g, i) => (
+                  <li key={g.id} className="reveal" style={{ ["--i" as string]: i }}>
+                    <Link href={`/post/${g.id}`} className="group relative block aspect-[9/16] overflow-hidden rounded-2xl bg-surface">
+                      {(g.thumbnail_url || g.media_type === "image") && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={(g.thumbnail_url ?? g.media_url)!} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                      )}
+                      <span className="absolute inset-0 bg-gradient-to-t from-void/80 via-transparent" />
+                      <span className="num absolute bottom-2 left-2.5 text-xs">▶ {compact(g.view_count)}</span>
+                      <span className="num absolute right-2.5 bottom-2 text-xs text-pink">gg {compact(g.like_count)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="space-y-3">
+                {postViews.map((p, i) => (
+                  <PostCard key={p.id} post={p} myId={me} index={i} />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="hidden pt-10 lg:block">
+          <div className="sticky top-24">
+            <PlayerCard profile={profile} score={score?.score ?? null} percentile={score?.percentile ?? null} rank={rank} type={score?.player_type ?? null} gg={drop.total} />
+            <p className="mt-8 text-center font-mono text-[10px] tracking-[0.2em] text-muted uppercase">Move your cursor over the card</p>
           </div>
-        )}
-      </section>
+        </div>
+      </div>
     </div>
   );
 }

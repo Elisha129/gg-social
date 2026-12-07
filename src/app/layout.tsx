@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Pixelify_Sans, Rubik, Saira } from "next/font/google";
 import { Header } from "@/components/Header";
+import { PointerFx } from "@/components/PointerFx";
 import { SetupNotice } from "@/components/SetupNotice";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import "./globals.css";
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         {isSupabaseConfigured ? (
           <>
+            <PointerFx />
             <Header />
             <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 sm:pt-8">{children}</main>
           </>

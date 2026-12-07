@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
-import { GameTag } from "@/components/GameTag";
+import { GameArt } from "@/components/GameArt";
 import { GpPlayer } from "@/components/GpPlayer";
 import { LikeButton } from "@/components/LikeButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -28,14 +28,14 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
 
   return (
     <div className="fixed inset-x-0 top-14 bottom-0 z-0 bg-void">
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center gap-6 pt-3">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center gap-2 pt-3">
         {(["all", "following"] as const).map((t) => (
           <Link
             key={t}
             href={t === "all" ? "/gps" : "/gps?tab=following"}
             aria-current={tab === t ? "page" : undefined}
-            className={`pointer-events-auto font-display text-sm font-black tracking-[0.1em] uppercase drop-shadow-[0_1px_2px_rgb(8_7_15/.9)] ${
-              tab === t ? "text-frost underline decoration-cyan decoration-2 underline-offset-8" : "text-frost/60 hover:text-frost"
+            className={`pointer-events-auto rounded-full px-4 py-1.5 font-display text-sm font-black tracking-[0.1em] uppercase backdrop-blur-md ${
+              tab === t ? "bg-frost text-void" : "bg-void/40 text-frost/75 hover:text-frost"
             }`}
           >
             {t === "all" ? "For you" : "Following"}
@@ -55,9 +55,16 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
           {gps.map((g) => {
             const a = g.author;
             return (
-              <section key={g.id} className="relative flex h-full snap-start snap-always justify-center" aria-label={`GP by ${a?.display_name ?? "player"}`}>
-                <div className="relative h-full w-full overflow-hidden sm:mt-14 sm:mb-[100px] sm:h-[calc(100%-156px)] sm:w-auto sm:aspect-[9/16] sm:rounded-[28px]" style={{ boxShadow: "inset 0 0 0 1px var(--color-line)" }}>
+              <section key={g.id} className="relative flex h-full snap-start snap-always justify-center overflow-hidden" aria-label={`GP by ${a?.display_name ?? "player"}`}>
+                {g.thumbnail_url && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={g.thumbnail_url} alt="" aria-hidden className="absolute inset-0 hidden size-full scale-125 object-cover opacity-50 blur-3xl saturate-150 sm:block" />
+                )}
+                <div aria-hidden className="absolute inset-0 hidden bg-[radial-gradient(ellipse_at_center,transparent_30%,#08070f_85%)] sm:block" />
+                <div className="relative h-full w-full overflow-hidden sm:mt-14 sm:mb-[100px] sm:h-[calc(100%-156px)] sm:w-auto sm:aspect-[9/16] sm:rounded-[32px] sm:shadow-[0_40px_120px_-20px_rgb(0_0_0/.9),0_0_0_1px_rgb(244_242_255/.12)]">
                   <GpPlayer src={g.media_type === "video" ? g.media_url : null} poster={g.thumbnail_url ?? (g.media_type === "image" ? g.media_url : null)} label={g.body} />
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-void/70 to-transparent" />
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-void via-void/60 to-transparent" />
 
                   <div className="absolute right-3 bottom-28 z-10 flex flex-col items-center gap-5 sm:bottom-8">
                     <Link href={a ? `/u/${a.username}` : "#"} aria-label="Author profile" className="press">
@@ -65,7 +72,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
                     </Link>
                     <LikeButton postId={g.id} liked={g.liked_by_me} count={g.like_count} variant="rail" />
                     <Link href={`/post/${g.id}`} className="press flex flex-col items-center gap-1">
-                      <span className="grid size-12 place-items-center rounded-full bg-void/55" style={{ boxShadow: "inset 0 0 0 1px rgb(244 242 255 / .18)" }}>
+                      <span className="grid size-[52px] place-items-center rounded-full bg-void/45 backdrop-blur-md" style={{ boxShadow: "inset 0 0 0 1px rgb(244 242 255 / .22)" }}>
                         <svg viewBox="0 0 24 24" className="size-5 text-frost" aria-hidden>
                           <path d="M4 4h16v11H11l-5 5v-5H4z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="miter" />
                         </svg>
@@ -74,7 +81,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
                       <span className="sr-only">replies</span>
                     </Link>
                     <span className="flex flex-col items-center gap-1">
-                      <span className="grid size-12 place-items-center rounded-full bg-void/55" style={{ boxShadow: "inset 0 0 0 1px rgb(244 242 255 / .18)" }}>
+                      <span className="grid size-[52px] place-items-center rounded-full bg-void/45 backdrop-blur-md" style={{ boxShadow: "inset 0 0 0 1px rgb(244 242 255 / .22)" }}>
                         <svg viewBox="0 0 24 24" className="size-5 text-frost" aria-hidden>
                           <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" strokeWidth="2" />
                           <circle cx="12" cy="12" r="3" fill="currentColor" />
@@ -87,16 +94,21 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
 
                   <div className="absolute right-20 bottom-28 left-4 z-10 space-y-2 [text-shadow:0_1px_3px_rgb(8_7_15/.95)] sm:bottom-8">
                     <Link href={a ? `/u/${a.username}` : "#"} className="flex items-center gap-2">
-                      <span className="truncate font-display text-base font-black tracking-wide uppercase" dir="auto">
+                      <span className="truncate font-display text-xl font-black tracking-wide uppercase" dir="auto">
                         {a?.display_name ?? "Player"}
                       </span>
                       {a?.is_verified && <VerifiedBadge />}
                     </Link>
-                    <p className="line-clamp-2 text-[15px] leading-snug" dir="auto">
+                    <p className="line-clamp-2 text-[16px] leading-snug text-frost/95" dir="auto">
                       {g.body}
                     </p>
                     <div className="flex items-center gap-3">
-                      {g.game && <GameTag game={g.game} />}
+                      {g.game && (
+                        <Link href={`/search?game=${g.game.id}`} className="flex items-center gap-2 rounded-full bg-void/50 py-1 pr-3 pl-1 backdrop-blur-md ring-1 ring-frost/15">
+                          <GameArt name={g.game.name} label={false} className="size-6 rounded-full" />
+                          <span className="font-mono text-[11px] font-bold tracking-wider uppercase">{g.game.name}</span>
+                        </Link>
+                      )}
                       {g.duration_s && <span className="num text-[11px] text-frost/70">0:{String(g.duration_s).padStart(2, "0")}</span>}
                     </div>
                   </div>

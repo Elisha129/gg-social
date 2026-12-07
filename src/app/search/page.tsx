@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
+import { GameArt } from "@/components/GameArt";
 import { PostCard } from "@/components/PostCard";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { cleanSearch, getScores, hydratePosts, PROFILE_LITE } from "@/lib/data";
@@ -30,10 +31,13 @@ export default async function FindPage({ searchParams }: PageProps<"/search">) {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="type-poster text-7xl sm:text-8xl">Find</h1>
+      <p className="eyebrow">Players · games · ranks</p>
+      <h1 className="type-poster mt-2 text-8xl sm:text-[140px]">
+        Find <span className="text-holo">yours.</span>
+      </h1>
       <form role="search" className="mt-6">
         <input type="hidden" name="tab" value={tab === "ranks" ? "players" : tab} />
-        <label className="flex h-14 items-center gap-3 bg-surface px-5 focus-within:shadow-[inset_0_0_0_2px_var(--color-cyan)]" style={{ clipPath: "polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%)" }}>
+        <label data-spot className="glass flex h-16 items-center gap-3 rounded-full px-6 focus-within:shadow-[0_0_0_2px_var(--color-cyan),0_0_30px_rgb(25_230_255/.3)]">
           <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-muted" aria-hidden>
             <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
             <path d="M15.5 15.5L21 21" stroke="currentColor" strokeWidth="2" />
@@ -47,9 +51,9 @@ export default async function FindPage({ searchParams }: PageProps<"/search">) {
         </label>
       </form>
 
-      <nav className="mt-6 flex gap-8 border-b border-line" aria-label="Find sections">
+      <nav className="mt-6 inline-flex gap-1 rounded-full bg-void/50 p-1.5 ring-1 ring-frost/10 backdrop-blur-xl" aria-label="Find sections">
         {TABS.map((t) => (
-          <Link key={t.key} href={href(t.key)} aria-current={tab === t.key ? "page" : undefined} className="tab">
+          <Link key={t.key} href={href(t.key)} aria-current={tab === t.key ? "page" : undefined} className={`press rounded-full px-5 py-2 font-display text-sm font-black tracking-[0.1em] uppercase ${tab === t.key ? "bg-frost text-void" : "text-muted hover:text-frost"}`}>
             {t.label}
           </Link>
         ))}
@@ -73,12 +77,12 @@ async function Players({ q, me }: { q: string; me: string | null }) {
   return (
     <>
       <p className="eyebrow mt-6 mb-2">{q ? `Results · ${players.length}` : "New on GG"}</p>
-      <ul className="border-t border-line">
-        {players.map((p) => {
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {players.map((p, i) => {
           const s = scores.get(p.id);
           return (
-            <li key={p.id} className="hair">
-              <Link href={`/u/${p.username}`} className="flex items-center gap-3 px-1 py-3 hover:bg-surface/40">
+            <li key={p.id} className="reveal" style={{ ["--i" as string]: i }}>
+              <Link href={`/u/${p.username}`} data-spot className="glass flex items-center gap-3 rounded-[22px] p-3.5 hover:bg-frost/5">
                 <Avatar profile={p} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
@@ -112,14 +116,19 @@ async function Games({ q }: { q: string }) {
   const list = (games ?? []).sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
   if (!list.length) return <Empty line={`Nothing for "${q}".`} />;
   return (
-    <ul className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
       {list.map((g, i) => (
         <li key={g.id}>
-          <Link href={`/search?game=${g.id}`} className="card press flex h-28 flex-col justify-between p-4 hover:bg-raised">
-            <span className="font-mono text-[11px] text-muted">{String(i + 1).padStart(2, "0")}</span>
-            <span>
-              <span className="type-title line-clamp-2 block text-xl">{g.name}</span>
-              <span className="num text-xs text-cyan">{compact(counts.get(g.id) ?? 0)} players</span>
+          <Link href={`/search?game=${g.id}`} className="group press relative block aspect-[3/4] overflow-hidden rounded-[22px] ring-1 ring-frost/10">
+            <GameArt name={g.name} label={false} className="absolute inset-0 size-full transition-transform duration-700 ease-[var(--ease-out)] group-hover:scale-110" />
+            <span className="absolute inset-0 bg-gradient-to-t from-void via-void/30 to-transparent" />
+            <span className="absolute top-3 left-3 font-mono text-[11px] text-frost/70">{String(i + 1).padStart(2, "0")}</span>
+            <span className="absolute inset-x-3 bottom-3">
+              <span className="type-title line-clamp-2 block text-2xl">{g.name}</span>
+              <span className="num mt-1 flex items-center gap-1.5 text-xs text-cyan">
+                <span className="live-dot size-1.5 rounded-full bg-cyan" />
+                {compact(counts.get(g.id) ?? 0)} players
+              </span>
             </span>
           </Link>
         </li>
@@ -138,48 +147,86 @@ async function Ranks({ me }: { me: string | null }) {
   const myIdx = me ? ranked.findIndex(([id]) => id === me) : -1;
   const myRow = myIdx >= 0 ? ranked[myIdx] : null;
 
+  const podium = [1, 0, 2].map((i) => ranked[i]).filter(Boolean);
+  const PODIUM = [
+    { h: "h-40 sm:h-48", grad: "linear-gradient(180deg, rgb(255 46 136 / .55), rgb(255 46 136 / .05))", glow: "0 0 60px rgb(255 46 136 / .45)" },
+    { h: "h-28 sm:h-36", grad: "linear-gradient(180deg, rgb(25 230 255 / .45), rgb(25 230 255 / .04))", glow: "0 0 40px rgb(25 230 255 / .3)" },
+    { h: "h-20 sm:h-28", grad: "linear-gradient(180deg, rgb(176 123 255 / .5), rgb(176 123 255 / .04))", glow: "0 0 40px rgb(176 123 255 / .3)" },
+  ];
+
   return (
     <>
-      <div className="mt-6 mb-2 flex items-baseline justify-between">
-        <p className="eyebrow">All games · overall</p>
+      <div className="mt-8 mb-4 flex items-baseline justify-between">
+        <p className="eyebrow">All games · overall · season 1</p>
         <p className="num text-xs text-muted">{num(ranked.length)} players</p>
       </div>
-      <ol className="border-t border-line">
-        {ranked.slice(0, 100).map(([id, s], i) => {
+
+      {/* Podium: 2 · 1 · 3 */}
+      <div className="grid grid-cols-3 items-end gap-2 sm:gap-4">
+        {podium.map(([id, s]) => {
+          const place = ranked.findIndex(([x]) => x === id);
+          const p = pmap.get(id);
+          const st = PODIUM[place];
+          if (!p) return <div key={id} />;
+          return (
+            <Link key={id} href={`/u/${p.username}`} className="reveal group flex flex-col items-center" style={{ ["--i" as string]: place }}>
+              <Avatar profile={p} size={place === 0 ? "xl" : "lg"} ring={place === 0 ? "story" : "seen"} />
+              <p className={`type-title mt-3 max-w-full truncate ${place === 0 ? "text-3xl" : "text-xl"}`} dir="auto">{p.display_name}</p>
+              <p className={`num ${place === 0 ? "text-holo text-3xl" : "text-lg text-frost"}`}>{Math.round(s.score)}</p>
+              <div className={`relative mt-3 w-full ${st.h} overflow-hidden rounded-t-[22px]`} style={{ background: st.grad, boxShadow: st.glow }}>
+                <div aria-hidden className="absolute inset-0 rounded-t-[22px] ring-1 ring-frost/20 ring-inset" />
+                <span className="type-poster absolute inset-x-0 top-2 text-center text-6xl text-frost/90 sm:text-7xl">{place + 1}</span>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+
+      <ol className="mt-4 space-y-2">
+        {ranked.slice(3, 100).map(([id, s], j) => {
+          const i = j + 3;
           const p = pmap.get(id);
           if (!p) return null;
-          const top = i < 3;
           const isMe = id === me;
           return (
-            <li key={id} className={`hair ${isMe ? "bg-surface" : ""}`} style={isMe ? { boxShadow: "inset 2px 0 0 var(--color-cyan)" } : top ? { boxShadow: `inset 2px 0 0 ${i === 0 ? "var(--color-frost)" : "var(--color-line-hi)"}` } : undefined}>
-              <Link href={`/u/${p.username}`} className={`flex items-center gap-3 pr-1 pl-4 hover:bg-surface/40 ${top ? "py-4" : "py-2.5"}`}>
-                <span className={`num w-7 text-right ${top ? "text-2xl text-frost" : "text-sm text-muted"}`}>{i + 1}</span>
-                <Avatar profile={p} size={top ? "md" : "sm"} />
+            <li key={id} className="reveal" style={{ ["--i" as string]: j }}>
+              <Link
+                href={`/u/${p.username}`}
+                data-spot
+                className={`glass flex items-center gap-4 rounded-[20px] py-3 pr-5 pl-4 ${isMe ? "shadow-[0_0_0_1.5px_var(--color-cyan),0_0_30px_rgb(25_230_255/.25)]" : ""}`}
+              >
+                <span className="num w-8 text-right text-lg text-muted">{i + 1}</span>
+                <Avatar profile={p} size="sm" />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
-                    <span className={`truncate font-bold ${top ? "font-display text-lg uppercase" : "text-sm"}`} dir="auto">{p.display_name}</span>
+                    <span className="truncate font-bold" dir="auto">{p.display_name}</span>
                     {p.is_verified && <VerifiedBadge />}
+                    {isMe && <span className="rounded-full bg-cyan px-2 py-0.5 font-mono text-[9px] font-bold tracking-widest text-void">YOU</span>}
                   </span>
                   <span className="block truncate font-mono text-[11px] text-muted">
                     {s.player_type === "skilled" ? "Skilled" : s.player_type === "persistent" ? "Persistent" : "Player"}
-                    {s.percentile != null && ` · top ${num(100 - s.percentile)}%`}
+                    {s.percentile != null && ` · top ${(100 - s.percentile).toFixed(1)}%`}
                   </span>
                 </span>
-                <span className={`num ${top ? "text-2xl" : "text-base"} text-cyan`}>{Math.round(s.score)}</span>
+                <span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-line sm:block" aria-hidden>
+                  <span className="block h-full rounded-full bg-[linear-gradient(90deg,#19e6ff,#b07bff)]" style={{ width: `${s.percentile ?? 0}%` }} />
+                </span>
+                <span className="num text-lg text-cyan">{Math.round(s.score)}</span>
               </Link>
             </li>
           );
         })}
       </ol>
 
-      {myRow && (
-        <div className="sticky z-10 mt-4" style={{ bottom: "calc(env(safe-area-inset-bottom) + 92px)" }}>
-          <div className="flex items-center gap-3 bg-surface py-3 pr-4 pl-4" style={{ boxShadow: "inset 0 0 0 1px var(--color-line), inset 2px 0 0 var(--color-cyan)" }}>
-            <span className="eyebrow text-frost">You</span>
-            <span className="num text-sm text-muted">#{num(myIdx + 1)}</span>
+      {myRow && myIdx >= 3 && (
+        <div className="sticky z-10 mt-4" style={{ bottom: "calc(env(safe-area-inset-bottom) + 96px)" }}>
+          <div className="flex items-center gap-4 rounded-full bg-[linear-gradient(135deg,rgb(255_46_136/.25),rgb(139_61_255/.25))] py-3 pr-6 pl-3 ring-1 ring-pink/40 backdrop-blur-xl shadow-[0_10px_40px_-10px_rgb(255_46_136/.6)]">
+            {pmap.get(myRow[0]) && <Avatar profile={pmap.get(myRow[0])!} size="sm" ring="story" />}
+            <span className="font-display text-sm font-black tracking-[0.12em] uppercase">You</span>
+            <span className="num text-sm text-frost/80">#{num(myIdx + 1)}</span>
             <span className="flex-1" />
             {/* GG Pink: the one key number on this screen */}
-            <span className="num text-2xl text-pink">{Math.round(myRow[1].score)}</span>
+            <span className="num glow-pink text-3xl text-pink">{Math.round(myRow[1].score)}</span>
           </div>
         </div>
       )}
@@ -204,7 +251,11 @@ async function GameHub({ gameId, me }: { gameId: number; me: string | null }) {
       <Link href="/search?tab=games" className="eyebrow hover:text-frost">
         ← Games
       </Link>
-      <h1 className="type-poster mt-3 text-6xl sm:text-7xl">{game.name}</h1>
+      <div className="relative mt-4 h-56 overflow-hidden rounded-[32px] sm:h-72">
+        <GameArt name={game.name} label={false} className="absolute inset-0 size-full scale-110" />
+        <div className="absolute inset-0 bg-gradient-to-t from-void via-void/30 to-transparent" />
+        <h1 className="type-poster absolute inset-x-6 bottom-5 text-6xl sm:text-8xl">{game.name}</h1>
+      </div>
       <p className="num mt-2 text-sm text-cyan">{compact(ids.length)} players on GG</p>
       {(people ?? []).length > 0 && (
         <div className="no-scrollbar -mx-4 mt-6 flex gap-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">

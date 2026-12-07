@@ -38,7 +38,7 @@ export async function Header() {
 
   return (
     <>
-      <header className="sticky top-0 z-20 border-b border-line/70 bg-void/80 backdrop-blur-md">
+      <header className="sticky top-0 z-20 border-b border-frost/[.06] bg-void/60 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
           <Link href="/feed" className="shrink-0" aria-label="GG home">
             <Logo className="h-7 w-auto" />
@@ -50,7 +50,11 @@ export async function Header() {
               aria-label={`Pings, ${fresh} new today`}
             >
               Pings
-              <span className={`num min-w-5 text-center text-sm ${fresh ? "text-cyan" : "text-muted"}`}>{fresh}</span>
+              {fresh > 0 ? (
+                <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-cyan px-1.5 text-xs text-void shadow-[0_0_14px_rgb(25_230_255/.6)]">{fresh}</span>
+              ) : (
+                <span className="num text-sm text-muted">0</span>
+              )}
             </Link>
             <Link
               href="/settings"
