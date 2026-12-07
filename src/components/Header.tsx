@@ -11,16 +11,16 @@ export async function Header() {
 
   if (!userId) {
     return (
-      <header className="sticky top-0 z-20 border-b border-line bg-void/85 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-line/60 bg-void/60 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
           <Link href="/" className="shrink-0" aria-label="GG home">
             <Logo className="h-8 w-auto" />
           </Link>
           <nav className="ms-auto flex gap-2">
-            <Link href="/login" className="btn-ghost btn-sm">
+            <Link href="/login" className="btn-ghost min-h-10 px-5 text-xs">
               Log in
             </Link>
-            <Link href="/signup" className="btn-primary btn-sm">
+            <Link href="/signup" className="btn-primary min-h-10 px-5 text-xs">
               Sign up
             </Link>
           </nav>

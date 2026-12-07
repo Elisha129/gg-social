@@ -88,14 +88,18 @@ body::after {
 }
 
 @utility btn {
-  @apply cut-sm inline-flex min-h-11 whitespace-nowrap cursor-pointer items-center justify-center gap-2 px-5 font-display text-base font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  @apply press inline-flex min-h-12 whitespace-nowrap cursor-pointer items-center justify-center gap-2 rounded-full px-6 font-display text-sm font-black tracking-[0.1em] uppercase transition-[transform,box-shadow,background-color] disabled:cursor-not-allowed disabled:opacity-50;
 }
+/* v4: the one loud button. Pink to violet, lit from below. */
 @utility btn-primary {
-  @apply btn bg-frost text-void hover:bg-white;
+  @apply btn text-white;
+  background: linear-gradient(135deg, #ff2e88, #b07bff);
+  box-shadow: 0 10px 30px -8px rgb(255 46 136 / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.25);
+  &:hover { box-shadow: 0 14px 40px -6px rgb(255 46 136 / 0.85), inset 0 1px 0 rgb(255 255 255 / 0.3); }
 }
 @utility btn-ghost {
-  @apply btn bg-surface text-frost hover:bg-line;
-  box-shadow: inset 0 0 0 1.5px var(--color-line);
+  @apply btn bg-frost/10 text-frost backdrop-blur-md hover:bg-frost/15;
+  box-shadow: inset 0 0 0 1px rgb(244 242 255 / 0.2);
 }
 @utility btn-sm {
   @apply min-h-9 px-3 text-sm;
@@ -136,11 +140,11 @@ body::after {
 
 /* Underline field: no box, a line that lights up cyan on focus. */
 @utility field-line {
-  @apply min-h-12 w-full border-0 border-b border-line bg-transparent px-0 py-2.5 text-lg text-frost placeholder:text-muted/60 transition-colors;
+  @apply min-h-13 w-full rounded-2xl border-0 bg-abyss/60 px-4 py-3 text-lg text-frost placeholder:text-muted/60 transition-shadow backdrop-blur-md;
+  box-shadow: inset 0 0 0 1px var(--color-line-hi);
   &:focus {
     outline: none;
-    border-color: var(--color-cyan);
-    box-shadow: 0 1px 0 0 var(--color-cyan);
+    box-shadow: inset 0 0 0 1.5px var(--color-cyan), 0 0 0 4px rgb(25 230 255 / 0.15), 0 0 24px -4px rgb(25 230 255 / 0.5);
   }
 }
 
