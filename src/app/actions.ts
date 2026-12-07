@@ -78,7 +78,10 @@ export async function createPost(_: FormState, form: FormData): Promise<FormStat
 
   const supabase = await createClient();
   const { error } = await supabase.from("posts").insert({ author_id: me, body, game_id: gameId });
-  if (error) return { error: "Could not post. Try again." };
+  if (error) {
+    console.error("createPost", error.code, error.message);
+    return { error: "Could not post. Try again." };
+  }
   revalidatePath("/feed");
   return { ok: true };
 }
