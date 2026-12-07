@@ -41,3 +41,75 @@ export async function hydratePosts(
 export function cleanSearch(q: string) {
   return q.replace(/[,()%*\\"'.:]/g, " ").trim().slice(0, 40);
 }
+
+export type Ping = {
+  kind: "gg" | "reply" | "follow";
+  at: string;
+  who: ProfileLite | null;
+  postId?: number;
+  text?: string;
+};
+
+/** Activity on my stuff: gg on my posts, replies, new followers. Newest first. */
+export async function getPings(supabase: SupabaseClient, me: string, limit = 40): Promise<Ping[]> {
+  const { data: mine } = await supabase.from("posts").select("id, body").eq("author_id", me).limit(200);
+  const ids = (mine ?? []).map((p) => p.id);
+  const bodies = new Map((mine ?? []).map((p) => [p.id, p.body as string]));
+  const [likes, replies, follows] = await Promise.all([
+    ids.length
+      ? supabase.from("post_likes").select("post_id, profile_id, created_at").in("post_id", ids).neq("profile_id", me).order("created_at", { ascending: false }).limit(limit)
+      : Promise.resolve({ data: [] as { post_id: number; profile_id: string; created_at: string }[] }),
+    ids.length
+      ? supabase.from("comments").select("post_id, author_id, body, created_at").in("post_id", ids).neq("author_id", me).order("created_at", { ascending: false }).limit(limit)
+      : Promise.resolve({ data: [] as { post_id: number; author_id: string; body: string; created_at: string }[] }),
+    supabase.from("follows").select("follower_id, created_at").eq("following_id", me).order("created_at", { ascending: false }).limit(limit),
+  ]);
+  const raw: (Omit<Ping, "who"> & { whoId: string })[] = [
+    ...(likes.data ?? []).map((l) => ({ kind: "gg" as const, at: l.created_at, whoId: l.profile_id, postId: l.post_id, text: bodies.get(l.post_id) })),
+    ...(replies.data ?? []).map((c) => ({ kind: "reply" as const, at: c.created_at, whoId: c.author_id, postId: c.post_id, text: c.body })),
+    ...(follows.data ?? []).map((f) => ({ kind: "follow" as const, at: f.created_at, whoId: f.follower_id })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, limit);
+  const whoIds = [...new Set(raw.map((r) => r.whoId))];
+  const { data: people } = whoIds.length
+    ? await supabase.from("profiles").select(PROFILE_LITE).in("id", whoIds)
+    : { data: [] };
+  const map = new Map(((people ?? []) as ProfileLite[]).map((p) => [p.id, p]));
+  return raw.map(({ whoId, ...r }) => ({ ...r, who: map.get(whoId) ?? null }));
+}
+
+/** gg received and progress to the next drop. */
+export async function getDropProgress(supabase: SupabaseClient, profileId: string) {
+  const [{ count }, { data: s }] = await Promise.all([
+    supabase.from("gg_ledger").select("*", { count: "exact", head: true }).eq("receiver_id", profileId),
+    supabase.from("drop_settings").select("gg_per_drop").maybeSingle(),
+  ]);
+  const per = s?.gg_per_drop ?? 25;
+  const total = count ?? 0;
+  return { total, per, into: total % per, left: per - (total % per) };
+}
+
+/** Latest overall skill score (game_id null) per player. */
+export async function getScores(supabase: SupabaseClient, ids?: string[]) {
+  let q = supabase
+    .from("skill_scores")
+    .select("profile_id, score, percentile, player_type, computed_at")
+    .is("game_id", null)
+    .order("computed_at", { ascending: false })
+    .limit(500);
+  if (ids) q = q.in("profile_id", ids);
+  const { data } = await q;
+  const map = new Map<string, { score: number; percentile: number | null; player_type: "skilled" | "persistent" | null }>();
+  for (const r of data ?? []) {
+    if (!map.has(r.profile_id)) map.set(r.profile_id, { score: Number(r.score), percentile: r.percentile == null ? null : Number(r.percentile), player_type: r.player_type });
+  }
+  return map;
+}
+
+/** Splits pings into the last 24 hours and earlier. */
+export function splitPings(pings: Ping[]) {
+  const dayAgo = Date.now() - 86_400_000;
+  const today = pings.filter((p) => new Date(p.at).getTime() > dayAgo);
+  return { today, earlier: pings.slice(today.length) };
+}

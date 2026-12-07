@@ -10,6 +10,8 @@ const rubik = Rubik({ variable: "--font-rubik", subsets: ["hebrew", "latin"] });
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 const pixelify = Pixelify_Sans({ variable: "--font-pixelify", subsets: ["latin"] });
 
+export const viewport = { viewportFit: "cover", themeColor: "#08070f" };
+
 export const metadata: Metadata = {
   title: { default: "GG · Every game. One rank.", template: "%s · GG" },
   description: "The social network for players. Every game. One rank.",
@@ -26,7 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {isSupabaseConfigured ? (
           <>
             <Header />
-            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-10">{children}</main>
+            <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 sm:pt-8">{children}</main>
           </>
         ) : (
           <SetupNotice />

@@ -11,6 +11,12 @@
   --color-pink: #ff2e88;   /* logo + one key number per screen only */
   --color-cyan: #19e6ff;   /* data */
   --color-violet: #8b3dff; /* light / grid only */
+  --color-raised: #221c3d;  /* L2: hover rows, menus */
+  --color-press: #2a2349;   /* L3: pressed, popovers */
+  --color-line-hi: #3a3268; /* hovered hairline */
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-std: cubic-bezier(0.2, 0, 0, 1);
 
   --font-display: var(--font-saira), var(--font-rubik), system-ui, sans-serif;
   --font-sans: var(--font-saira), var(--font-rubik), system-ui, sans-serif;
@@ -114,3 +120,96 @@ body {
     box-shadow: 0 1px 0 0 var(--color-cyan);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   v3 design layer: premium minimal + bold condensed type.
+   Elevation by lightness steps and 1px hairlines, never shadows or glow.
+   --------------------------------------------------------------------------- */
+
+/* Section / screen titles: condensed 900 caps. */
+@utility type-title {
+  @apply font-display font-black uppercase;
+  font-stretch: 72%;
+  letter-spacing: -0.005em;
+  line-height: 0.92;
+}
+
+/* Small mono eyebrow label above a block. */
+@utility eyebrow {
+  @apply font-mono text-[11px] font-bold uppercase text-muted;
+  letter-spacing: 0.14em;
+}
+
+/* Hairline-separated list rows (feed, leaderboard). */
+@utility hair {
+  border-bottom: 1px solid var(--color-line);
+}
+
+/* Flat surface card with a 45° cut, hairline border. */
+@utility card {
+  @apply cut bg-surface/60;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+/* Round avatar ring used by stories: Cyan unseen, Line seen. */
+@utility ring-story {
+  box-shadow: 0 0 0 2px var(--color-void), 0 0 0 4px var(--color-cyan);
+}
+@utility ring-seen {
+  box-shadow: 0 0 0 2px var(--color-void), 0 0 0 3.5px var(--color-line-hi);
+}
+
+/* Press feedback for tappable things. */
+@utility press {
+  transition: transform 80ms var(--ease-std), background-color 120ms var(--ease-std), color 120ms var(--ease-std);
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Text tab with a Cyan underline when selected. */
+@utility tab {
+  @apply relative inline-flex min-h-12 items-center justify-center px-1 font-display text-sm font-extrabold tracking-[0.08em] text-muted uppercase transition-colors hover:text-frost;
+  &[aria-current="page"],
+  &[aria-selected="true"] {
+    @apply text-frost;
+  }
+  &[aria-current="page"]::after,
+  &[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--color-cyan);
+  }
+}
+
+/* Dock: translucent Surface with blur (functional, not decorative). */
+@utility dock-glass {
+  @apply backdrop-blur-xl backdrop-saturate-150;
+  background: rgb(26 21 48 / 0.86);
+  box-shadow: inset 0 0 0 1px var(--color-line), inset 0 1px 0 rgb(244 242 255 / 0.05);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@utility rise {
+  animation: rise 280ms var(--ease-out) both;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+
+/* Bottle cap: crimped round patch (Rotation shelf). */
+@utility cap-patch {
+  clip-path: polygon(50% 0%, 59.4% 4.4%, 69.1% 2.5%, 75% 10.4%, 84.6% 12.5%, 86.7% 22.1%, 94.6% 28%, 92.7% 37.7%, 97.1% 47.1%, 92.7% 56.5%, 94.6% 66.2%, 86.7% 72.1%, 84.6% 81.7%, 75% 83.8%, 69.1% 91.7%, 59.4% 89.8%, 50% 94.2%, 40.6% 89.8%, 30.9% 91.7%, 25% 83.8%, 15.4% 81.7%, 13.3% 72.1%, 5.4% 66.2%, 7.3% 56.5%, 2.9% 47.1%, 7.3% 37.7%, 5.4% 28%, 13.3% 22.1%, 15.4% 12.5%, 25% 10.4%, 30.9% 2.5%, 40.6% 4.4%);
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

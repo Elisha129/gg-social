@@ -1,34 +1,21 @@
 import Link from "next/link";
-import { signOut } from "@/app/actions";
+import { getPings, splitPings } from "@/lib/data";
 import { createClient, getUserId } from "@/lib/supabase/server";
+import type { ProfileLite } from "@/lib/types";
+import { Dock } from "./Dock";
 import { Logo } from "./Logo";
-import { NavLinks } from "./NavLinks";
 
+/** Signed in: slim top bar (logo + Pings) and the floating dock. Signed out: logo + auth links. */
 export async function Header() {
   const userId = await getUserId();
-  let username: string | null = null;
-  if (userId) {
-    const supabase = await createClient();
-    const { data } = await supabase.from("profiles").select("username").eq("id", userId).single();
-    username = data?.username ?? null;
-  }
 
-  return (
-    <header className="sticky top-0 z-20 border-b border-line bg-void/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4">
-        <Link href={userId ? "/feed" : "/"} className="shrink-0" aria-label="GG home">
-          <Logo className="h-8 w-auto" />
-        </Link>
-        {userId ? (
-          <>
-            <NavLinks username={username} />
-            <form action={signOut} className="ms-auto">
-              <button className="btn-ghost btn-sm" type="submit">
-                Sign out
-              </button>
-            </form>
-          </>
-        ) : (
+  if (!userId) {
+    return (
+      <header className="sticky top-0 z-20 border-b border-line bg-void/85 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
+          <Link href="/" className="shrink-0" aria-label="GG home">
+            <Logo className="h-8 w-auto" />
+          </Link>
           <nav className="ms-auto flex gap-2">
             <Link href="/login" className="btn-ghost btn-sm">
               Log in
@@ -37,8 +24,44 @@ export async function Header() {
               Sign up
             </Link>
           </nav>
-        )}
-      </div>
-    </header>
+        </div>
+      </header>
+    );
+  }
+
+  const supabase = await createClient();
+  const [{ data: me }, pings] = await Promise.all([
+    supabase.from("profiles").select("id, username, display_name, avatar_url, is_verified").eq("id", userId).single<ProfileLite>(),
+    getPings(supabase, userId, 30),
+  ]);
+  const fresh = splitPings(pings).today.length;
+
+  return (
+    <>
+      <header className="sticky top-0 z-20 border-b border-line/70 bg-void/80 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+          <Link href="/feed" className="shrink-0" aria-label="GG home">
+            <Logo className="h-7 w-auto" />
+          </Link>
+          <nav className="ms-auto flex items-center gap-1" aria-label="Account">
+            <Link
+              href="/pings"
+              className="press flex h-10 items-center gap-2 rounded-full px-3 font-display text-sm font-black tracking-[0.08em] uppercase hover:bg-raised"
+              aria-label={`Pings, ${fresh} new today`}
+            >
+              Pings
+              <span className={`num min-w-5 text-center text-sm ${fresh ? "text-cyan" : "text-muted"}`}>{fresh}</span>
+            </Link>
+            <Link
+              href="/settings"
+              className="press hidden h-10 items-center rounded-full px-3 font-display text-sm font-black tracking-[0.08em] text-muted uppercase hover:bg-raised hover:text-frost sm:flex"
+            >
+              Settings
+            </Link>
+          </nav>
+        </div>
+      </header>
+      <Dock me={me ?? null} />
+    </>
   );
 }

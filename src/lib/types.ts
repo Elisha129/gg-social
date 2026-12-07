@@ -32,6 +32,7 @@ export type FeedPost = {
   expires_at: string | null;
   status: "visible" | "hidden" | "removed";
   view_count: number;
+  duration_s: number | null;
   game_id: number | null;
   created_at: string;
   like_count: number;
