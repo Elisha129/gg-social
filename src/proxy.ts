@@ -4,7 +4,8 @@ import { SUPABASE_KEY, SUPABASE_URL, isSupabaseConfigured } from "@/lib/supabase
 
 // Pages a logged-out visitor can open. Legal pages and the help center must stay public
 // (app stores and the privacy law expect them reachable without an account).
-const PUBLIC_PATHS = ["/", "/login", "/signup", "/auth", "/privacy", "/terms", "/help", "/guidelines"];
+// /api/cron checks its own secret (CRON_SECRET) and answers 404 to everyone else.
+const PUBLIC_PATHS = ["/", "/login", "/signup", "/auth", "/privacy", "/terms", "/help", "/guidelines", "/api/cron"];
 
 export async function proxy(request: NextRequest) {
   if (!isSupabaseConfigured) return NextResponse.next();
@@ -38,6 +39,13 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p + "/"));
+
+  // /control is a 404 for anyone who is not a signed-in admin, logged-out visitors included (S-12).
+  if (!signedIn && (path === "/control" || path.startsWith("/control/"))) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/_gg-not-found";
+    return NextResponse.rewrite(url);
+  }
 
   if (!signedIn && !isPublic) {
     const url = request.nextUrl.clone();

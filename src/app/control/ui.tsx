@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
-import { PROFILE_LITE } from "@/lib/data";
+import { PROFILE_LITE, statusReason } from "@/lib/data";
 import { SUSPEND_DAYS } from "@/lib/policy";
 import { createClient } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
@@ -32,12 +32,20 @@ export function effectiveStatus(p: Pick<PlayerRow, "status" | "suspended_until">
   return p.status;
 }
 
+/** Flattens the profile_moderation embed (migration 0009) into status_reason, when it was selected. */
+export function withReason<T>(row: T): T {
+  if (!row || typeof row !== "object" || !("profile_moderation" in row)) return row;
+  const { profile_moderation: _drop, ...rest } = row as T & { profile_moderation: unknown };
+  void _drop;
+  return { ...rest, status_reason: statusReason(row) } as T;
+}
+
 export async function profilesById<T extends ProfileLite = ProfileLite>(ids: string[], extra = "") {
   const clean = [...new Set(ids.filter(Boolean))];
   if (!clean.length) return new Map<string, T>();
   const supabase = await createClient();
   const { data } = await supabase.from("profiles").select(PROFILE_LITE + extra).in("id", clean);
-  return new Map(((data ?? []) as unknown as T[]).map((p) => [p.id, p]));
+  return new Map(((data ?? []) as unknown as T[]).map((p) => [p.id, withReason(p)]));
 }
 
 export function Who({ p, size = "md" }: { p?: ProfileLite; size?: "sm" | "md" }) {

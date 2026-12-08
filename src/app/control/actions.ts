@@ -124,7 +124,7 @@ export async function hideContent(form: FormData) {
   const { supabase } = await requireAdmin();
   const type = str(form, "type", 12);
   const id = Number(form.get("id"));
-  if (!["post", "gp", "story", "comment"].includes(type) || !Number.isInteger(id)) back("flags", "Not saved.");
+  if (!["post", "gp", "story", "comment", "question", "answer"].includes(type) || !Number.isInteger(id)) back("flags", "Not saved.");
   const { error } = await supabase.rpc("admin_set_content_status", {
     content_type: type,
     content_id: id,

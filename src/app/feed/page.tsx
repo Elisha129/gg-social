@@ -6,7 +6,7 @@ import { PostComposer } from "@/components/PostComposer";
 import { RightRail } from "@/components/RightRail";
 import { StoriesRow } from "@/components/StoriesRow";
 import { Ticker } from "@/components/Ticker";
-import { getDropProgress, getScores, hydratePosts, PROFILE_LITE } from "@/lib/data";
+import { getDropProgress, getScores, hydratePosts, PROFILE_LITE, STATUS_REASON, statusReason } from "@/lib/data";
 import { needsOnboarding } from "@/lib/onboarding";
 import { onAirCutoff } from "@/lib/onair";
 import { getStoryTray } from "@/lib/stories";
@@ -34,7 +34,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   const [{ data: rows }, { data: games }, { data: mine }, storyTray, scores, drop, { data: tagged }, { data: onAir }] = await Promise.all([
     query,
     supabase.from("games").select("id, name").order("name"),
-    supabase.from("profiles").select(`${PROFILE_LITE}, status, status_reason`).eq("id", me ?? "").maybeSingle(),
+    supabase.from("profiles").select(`${PROFILE_LITE}, status, ${STATUS_REASON}`).eq("id", me ?? "").maybeSingle(),
     getStoryTray(supabase, me),
     getScores(supabase),
     me ? getDropProgress(supabase, me) : Promise.resolve({ total: 0, per: 25, into: 0, left: 25 }),
@@ -140,7 +140,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
               <p className="eyebrow text-cyan">{mine.status === "banned" ? "Account banned" : "Account suspended"}</p>
               <p className="text-sm">
                 You can browse, but you cannot post, comment, give gg or follow
-                {mine.status_reason ? ` · Reason: ${mine.status_reason}` : ""}.
+                {statusReason(mine) ? ` · Reason: ${statusReason(mine)}` : ""}.
               </p>
             </div>
           ) : (

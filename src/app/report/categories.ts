@@ -1,6 +1,6 @@
 /** Report reasons shown to players. Ids match moderation_flags.category (migration 0007). */
 
-export type ReportTarget = "post" | "gp" | "story" | "comment" | "profile";
+export type ReportTarget = "post" | "gp" | "story" | "comment" | "profile" | "question" | "answer";
 export const REPORT_CATEGORIES = [
   { id: "spam", label: "Spam or scam" },
   { id: "harassment", label: "Harassment or bullying" },

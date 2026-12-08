@@ -8,7 +8,7 @@ import { REPORT_CATEGORIES, type ReportTarget } from "./categories";
 
 export type ReportState = { ok?: boolean; error?: string; message?: string };
 
-const TARGETS = new Set<ReportTarget>(["post", "gp", "story", "comment", "profile"]);
+const TARGETS = new Set<ReportTarget>(["post", "gp", "story", "comment", "profile", "question", "answer"]);
 const CATS = new Set<string>(REPORT_CATEGORIES.map((c) => c.id));
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

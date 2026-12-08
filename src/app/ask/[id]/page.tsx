@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
+import { ReportButton } from "@/components/ReportButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { PROFILE_LITE } from "@/lib/data";
 import { ago } from "@/lib/format";
@@ -59,6 +60,7 @@ export default async function QuestionPage({ params }: PageProps<"/ask/[id]">) {
               <button className="font-mono text-xs text-muted uppercase hover:text-pink">Delete</button>
             </form>
           )}
+          {me && me !== q.author_id && <ReportButton type="question" id={q.id} />}
         </div>
       </article>
 
@@ -103,6 +105,11 @@ export default async function QuestionPage({ params }: PageProps<"/ask/[id]">) {
                 <form action={deleteAnswer.bind(null, a.id, q.id)} className="mt-2 text-right">
                   <button className="font-mono text-xs text-muted uppercase hover:text-pink">Delete</button>
                 </form>
+              )}
+              {me && me !== a.author_id && (
+                <div className="mt-2 text-right">
+                  <ReportButton type="answer" id={a.id} />
+                </div>
               )}
             </li>
           );

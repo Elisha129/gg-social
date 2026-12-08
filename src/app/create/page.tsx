@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PROFILE_LITE } from "@/lib/data";
+import { PROFILE_LITE, STATUS_REASON, statusReason } from "@/lib/data";
 import type { CreateKind } from "@/lib/media";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
@@ -20,7 +20,7 @@ export default async function CreatePage({ searchParams }: PageProps<"/create">)
   const supabase = await createClient();
   const [{ data: games }, { data: mine }] = await Promise.all([
     supabase.from("games").select("id, name").order("name"),
-    supabase.from("profiles").select(`${PROFILE_LITE}, status, status_reason`).eq("id", me).maybeSingle(),
+    supabase.from("profiles").select(`${PROFILE_LITE}, status, ${STATUS_REASON}`).eq("id", me).maybeSingle(),
   ]);
   const blocked = mine && mine.status !== "active";
 
@@ -35,7 +35,7 @@ export default async function CreatePage({ searchParams }: PageProps<"/create">)
           <div className="glass space-y-2 rounded-[22px] p-5" role="status">
             <p className="eyebrow text-cyan">{mine.status === "banned" ? "Account banned" : "Account suspended"}</p>
             <p className="text-sm">
-              You cannot post right now{mine.status_reason ? ` · Reason: ${mine.status_reason}` : ""}.
+              You cannot post right now{statusReason(mine) ? ` · Reason: ${statusReason(mine)}` : ""}.
             </p>
             <Link href="/feed" className="btn-ghost mt-2 min-h-10 px-5 text-xs">
               Back to feed

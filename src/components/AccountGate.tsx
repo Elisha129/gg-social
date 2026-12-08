@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { signOut } from "@/app/actions";
+import { STATUS_REASON, statusReason } from "@/lib/data";
 import { APPEALS_EMAIL } from "@/lib/policy";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
@@ -22,12 +23,12 @@ export async function AccountGate({ children }: { children: React.ReactNode }) {
   if (OPEN_WHILE_BLOCKED.some((p) => path === p || path.startsWith(p + "/"))) return children;
 
   const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("status, status_reason, suspended_until").eq("id", me).maybeSingle();
+  const { data } = await supabase.from("profiles").select(`status, suspended_until, ${STATUS_REASON}`).eq("id", me).maybeSingle();
   if (!data || data.status === "active") return children;
   const until = data.suspended_until as string | null;
   const standing: Standing = {
     status: data.status,
-    reason: data.status_reason,
+    reason: statusReason(data),
     until,
     blocked: data.status === "banned" || !until || inFuture(until),
   };

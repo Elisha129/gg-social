@@ -5,11 +5,11 @@ import Link from "next/link";
 import { reportContent, type ReportState } from "@/app/report/actions";
 import { REPORT_CATEGORIES, type ReportTarget } from "@/app/report/categories";
 
-const NOUN: Record<ReportTarget, string> = { post: "POST", gp: "GP", story: "story", comment: "comment", profile: "player" };
+const NOUN: Record<ReportTarget, string> = { post: "POST", gp: "GP", story: "story", comment: "comment", profile: "player", question: "question", answer: "answer" };
 
 /**
  * Report: opens a small dialog with a reason and an optional note, then creates a moderation flag
- * for admins. Works for posts, GP's, stories, comments and profiles.
+ * for admins. Works for posts, GP's, stories, comments, profiles and Ask an Expert questions and answers.
  */
 export function ReportButton({ type, id, variant = "text" }: { type: ReportTarget; id: string | number; variant?: "text" | "rail" | "pill" }) {
   const ref = useRef<HTMLDialogElement>(null);

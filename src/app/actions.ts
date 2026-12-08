@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { parseStream } from "@/lib/onair";
+import { safeNextPath } from "@/lib/safe-next";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 export type FormState = { ok?: boolean; error?: string; message?: string };
@@ -16,10 +17,7 @@ async function requireUser() {
   return id;
 }
 
-function safeNext(next: FormDataEntryValue | null) {
-  const n = typeof next === "string" ? next : "";
-  return n.startsWith("/") && !n.startsWith("//") ? n : "/feed";
-}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // --- Auth -------------------------------------------------------------------
 
@@ -30,7 +28,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
     password: String(form.get("password") ?? ""),
   });
   if (error) return { error: "Wrong email or password." };
-  redirect(safeNext(form.get("next")));
+  redirect(safeNextPath(form.get("next")));
 }
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
@@ -48,7 +46,8 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const { data: taken } = await supabase.from("profiles").select("id").eq("username", username).maybeSingle();
   if (taken) return { error: "That G Token is taken." };
 
-  const origin = (await headers()).get("origin") ?? "";
+  // The site's own address from env; the Origin header is only a fallback for local dev.
+  const origin = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || ((await headers()).get("origin") ?? "");
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
@@ -57,7 +56,12 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
       emailRedirectTo: `${origin}/auth/confirm?next=/settings`,
     },
   });
-  if (error) return { error: error.message };
+  if (error) {
+    // Raw auth errors ("User already registered") would tell anyone which emails have accounts.
+    console.error("signUp", error.code, error.message);
+    if (error.code === "weak_password") return { error: "Pick a stronger password." };
+    return { error: "Could not sign up. Check your details or try again later." };
+  }
   if (!data.session) return { ok: true, message: "Check your inbox and click the link to confirm your email." };
   redirect("/settings");
 }
@@ -142,7 +146,7 @@ export type AllyState = "none" | "sent" | "received" | "allies";
 /** One button drives the whole bond: ask, cancel, accept, or end it. */
 export async function allyAction(targetId: string, from: AllyState): Promise<AllyState> {
   const me = await requireUser();
-  if (me === targetId) return from;
+  if (me === targetId || !UUID_RE.test(targetId)) return from;
   const supabase = await createClient();
   let next: AllyState = from;
   if (from === "none") {
@@ -163,7 +167,9 @@ export async function allyAction(targetId: string, from: AllyState): Promise<All
 export async function declineAlly(form: FormData) {
   const me = await requireUser();
   const supabase = await createClient();
-  await supabase.from("allies").delete().eq("requester_id", String(form.get("from"))).eq("addressee_id", me);
+  const from = String(form.get("from"));
+  if (!UUID_RE.test(from)) return;
+  await supabase.from("allies").delete().eq("requester_id", from).eq("addressee_id", me);
   revalidatePath("/pings");
 }
 

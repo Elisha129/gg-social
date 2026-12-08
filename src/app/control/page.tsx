@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { PROFILE_LITE } from "@/lib/data";
+import { PROFILE_LITE, STATUS_REASON } from "@/lib/data";
 import { compact, num } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { REPORT_CATEGORIES } from "@/app/report/categories";
@@ -13,7 +13,7 @@ import { DailyBars, NamedBars } from "./Charts";
 import { CONTROL_COOKIE, passKey } from "./key";
 import { Gate } from "./Gate";
 import {
-  Empty, PlayerActions, SMALL, StatusPill, TONE, Who, date, dateTime, effectiveStatus, profilesById, type PlayerRow,
+  Empty, PlayerActions, SMALL, StatusPill, TONE, Who, date, dateTime, effectiveStatus, profilesById, withReason, type PlayerRow,
 } from "./ui";
 
 export const metadata: Metadata = { title: "Control", robots: { index: false, follow: false } };
@@ -45,7 +45,7 @@ type Action = {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CATEGORY = Object.fromEntries(REPORT_CATEGORIES.map((c) => [c.id, c.label])) as Record<string, string>;
-const KIND: Record<string, string> = { post: "POST", gp: "GP", story: "Story", comment: "Comment", profile: "Profile" };
+const KIND: Record<string, string> = { post: "POST", gp: "GP", story: "Story", comment: "Comment", profile: "Profile", question: "Question", answer: "Answer" };
 
 /** Hidden admin panel. Not linked anywhere; anyone who is not an admin gets a plain 404. */
 export default async function ControlPage({ searchParams }: PageProps<"/control">) {
@@ -203,11 +203,14 @@ async function Flags() {
   const flags = (data ?? []) as Flag[];
   if (!flags.length) return <Empty line="No open flags. All clean." />;
   const ids = flags.map((f) => f.profile_id);
-  const [people, reporters, { data: history }] = await Promise.all([
-    profilesById<PlayerRow>(ids, ", status, suspended_until, status_reason"),
+  const answerIds = flags.filter((f) => f.target_type === "answer").map((f) => Number(f.target_id)).filter(Number.isInteger);
+  const [people, reporters, { data: history }, { data: answerRows }] = await Promise.all([
+    profilesById<PlayerRow>(ids, `, status, suspended_until, ${STATUS_REASON}`),
     profilesById(flags.map((f) => f.reporter_id ?? "")),
     supabase.from("moderation_actions").select("profile_id, action").in("profile_id", [...new Set(ids)]).in("action", ["suspend", "ban", "hide_content"]),
+    answerIds.length ? supabase.from("expert_answers").select("id, question_id").in("id", answerIds) : Promise.resolve({ data: [] }),
   ]);
+  const questionOf = new Map(((answerRows ?? []) as { id: number; question_id: number }[]).map((a) => [String(a.id), a.question_id]));
   const strikes = new Map<string, number>();
   for (const h of (history ?? []) as { profile_id: string }[]) strikes.set(h.profile_id, (strikes.get(h.profile_id) ?? 0) + 1);
 
@@ -217,7 +220,15 @@ async function Flags() {
         const p = people.get(f.profile_id);
         const r = f.reporter_id ? reporters.get(f.reporter_id) : undefined;
         const n = strikes.get(f.profile_id) ?? 0;
-        const contentHref = ["post", "gp", "story"].includes(f.target_type) ? `/post/${f.target_id}` : f.target_type === "profile" && p ? `/u/${p.username}` : null;
+        const contentHref = ["post", "gp", "story"].includes(f.target_type)
+          ? `/post/${f.target_id}`
+          : f.target_type === "question"
+            ? `/ask/${f.target_id}`
+            : f.target_type === "answer" && questionOf.has(f.target_id)
+              ? `/ask/${questionOf.get(f.target_id)}`
+              : f.target_type === "profile" && p
+                ? `/u/${p.username}`
+                : null;
         return (
           <li key={f.id} data-spot className="glass rounded-[24px] p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -355,13 +366,13 @@ async function Pro() {
 
 async function Players({ q, filter }: { q: string; filter: string }) {
   const supabase = await createClient();
-  let query = supabase.from("profiles").select(`${PROFILE_LITE}, status, suspended_until, status_reason, created_at`).limit(50);
+  let query = supabase.from("profiles").select(`${PROFILE_LITE}, status, suspended_until, created_at, ${STATUS_REASON}`).limit(50);
   if (q) query = query.or(`username.ilike.*${q}*,display_name.ilike.*${q}*`);
   if (filter === "suspended" || filter === "banned") query = query.eq("status", filter);
   if (filter === "pro") query = query.eq("is_verified", true);
   query = q ? query.order("username") : query.order("created_at", { ascending: false });
   const { data } = await query;
-  const players = (data ?? []) as PlayerRow[];
+  const players = ((data ?? []) as unknown as PlayerRow[]).map(withReason);
   const chips = [["", "All"], ["suspended", "Suspended"], ["banned", "Banned"], ["pro", "PRO"]] as const;
   const href = (f: string) => `/control?tab=players${q ? `&q=${encodeURIComponent(q)}` : ""}${f ? `&filter=${f}` : ""}`;
 
