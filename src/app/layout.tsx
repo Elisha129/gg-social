@@ -17,6 +17,9 @@ export const viewport = { viewportFit: "cover", themeColor: "#08070f" };
 export const metadata: Metadata = {
   title: { default: "GG · Every game. One rank.", template: "%s · GG" },
   description: "The social network for players. Every game. One rank.",
+  applicationName: "GG",
+  // Installed on iOS: full screen, dark status bar over the Void background.
+  appleWebApp: { capable: true, title: "GG", statusBarStyle: "black-translucent" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
