@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { FinishCard } from "@/components/FinishCard";
 import { PostCard } from "@/components/PostCard";
 import { PostComposer } from "@/components/PostComposer";
 import { RightRail } from "@/components/RightRail";
 import { StoriesRow } from "@/components/StoriesRow";
 import { Ticker } from "@/components/Ticker";
 import { getDropProgress, getScores, hydratePosts, PROFILE_LITE, STATUS_REASON, statusReason } from "@/lib/data";
-import { needsOnboarding } from "@/lib/onboarding";
 import { onAirCutoff } from "@/lib/onair";
 import { getStoryTray } from "@/lib/stories";
 import { getNextPicks } from "@/lib/skill";
@@ -23,7 +22,6 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   const compose = sp.compose === "1";
   const me = await getUserId();
   const supabase = await createClient();
-  if (me && (await needsOnboarding(supabase, me))) redirect("/onboarding");
 
   const { data: f } = me ? await supabase.from("follows").select("following_id").eq("follower_id", me) : { data: [] };
   const followingIds = (f ?? []).map((r) => r.following_id as string);
@@ -74,6 +72,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
             <span className="text-holo">{first}.</span>
           </h1>
         </section>
+        {me && <FinishCard supabase={supabase} />}
         <div className="-mx-4 mb-6 sm:mx-0">
           <Ticker
             items={[

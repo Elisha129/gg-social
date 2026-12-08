@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { parseStream } from "@/lib/onair";
 import { safeNextPath } from "@/lib/safe-next";
+import { AGE_BLOCK_COOKIE, TERMS_VERSION } from "@/lib/setup";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 export type FormState = { ok?: boolean; error?: string; message?: string };
@@ -31,29 +32,45 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   redirect(safeNextPath(form.get("next")));
 }
 
+/** Age from birth month + year, counting the birthday as the last day of that month (the safe side). */
+function ageFrom(year: number, month: number) {
+  const now = new Date();
+  let age = now.getFullYear() - year;
+  const birthdayPassed = now.getMonth() + 1 > month || (now.getMonth() + 1 === month && now.getDate() >= new Date(year, month, 0).getDate());
+  if (!birthdayPassed) age--;
+  return age;
+}
+
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const email = String(form.get("email") ?? "").trim();
   const password = String(form.get("password") ?? "");
-  const username = String(form.get("username") ?? "").trim().toLowerCase();
-  const displayName = String(form.get("display_name") ?? "").trim();
+  const month = Number(form.get("birth_month"));
+  const year = Number(form.get("birth_year"));
+  const accepted = form.get("accept") === "on";
 
-  if (!USERNAME_RE.test(username))
-    return { error: "G Token: 3 to 20 characters, lowercase letters, numbers or _." };
-  if (!displayName) return { error: "Pick a display name." };
+  const jar = await cookies();
+  if (jar.get(AGE_BLOCK_COOKIE)) return { error: "under_13" };
+  if (!email) return { error: "Enter your email." };
   if (password.length < 8) return { error: "Password needs at least 8 characters." };
+  if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 1900 || year > new Date().getFullYear())
+    return { error: "Pick your birth month and year." };
+  if (ageFrom(year, month) < 13) {
+    // Nothing is stored about the visitor: only this flag, for one day.
+    jar.set(AGE_BLOCK_COOKIE, "1", { maxAge: 86_400, httpOnly: true, sameSite: "lax", path: "/" });
+    return { error: "under_13" };
+  }
+  if (!accepted) return { error: "Accept the Terms and Community Guidelines to continue." };
 
   const supabase = await createClient();
-  const { data: taken } = await supabase.from("profiles").select("id").eq("username", username).maybeSingle();
-  if (taken) return { error: "That G Token is taken." };
-
   // The site's own address from env; the Origin header is only a fallback for local dev.
   const origin = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || ((await headers()).get("origin") ?? "");
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
-      data: { username, display_name: displayName },
-      emailRedirectTo: `${origin}/auth/confirm?next=/settings`,
+      // Birth month/year + terms go to profile_private (0010 handle_new_user), never to the public profile.
+      data: { birth_year: year, birth_month: month, terms_version: TERMS_VERSION },
+      emailRedirectTo: `${origin}/auth/confirm?next=/setup`,
     },
   });
   if (error) {
@@ -63,7 +80,38 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     return { error: "Could not sign up. Check your details or try again later." };
   }
   if (!data.session) return { ok: true, message: "Check your inbox and click the link to confirm your email." };
-  redirect("/settings");
+  redirect("/setup");
+}
+
+// --- Password reset ---------------------------------------------------------
+
+export async function requestPasswordReset(_: FormState, form: FormData): Promise<FormState> {
+  const email = String(form.get("email") ?? "").trim();
+  if (!email.includes("@")) return { error: "Enter the email you signed up with." };
+  const supabase = await createClient();
+  const origin = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || ((await headers()).get("origin") ?? "");
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/confirm?next=/auth/new-password` });
+  // Same answer whether or not the email has an account.
+  if (error) console.error("resetPasswordForEmail", error.code, error.message);
+  return { ok: true, message: "If that email has a GG account, a reset link is on its way. It works once, on this device." };
+}
+
+export async function setNewPassword(_: FormState, form: FormData): Promise<FormState> {
+  const password = String(form.get("password") ?? "");
+  const again = String(form.get("confirm") ?? "");
+  if (password.length < 8) return { error: "Password needs at least 8 characters." };
+  if (password !== again) return { error: "The two passwords don't match." };
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return { error: "This reset link has expired. Ask for a new one." };
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    console.error("updateUser password", error.code, error.message);
+    if (error.code === "same_password") return { error: "That's your current password. Pick a new one." };
+    if (error.code === "weak_password") return { error: "Pick a stronger password." };
+    return { error: "Could not change the password. Try again." };
+  }
+  redirect("/feed");
 }
 
 export async function signOut() {

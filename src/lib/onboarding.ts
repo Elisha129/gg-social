@@ -2,11 +2,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * True only for a player who has not finished or skipped onboarding yet.
- * False when the column is missing (migration 0006 not applied), so nothing breaks.
+ * @deprecated since 0010 (Player Setup). The setup gate now lives in AccountGate (one place, every
+ * app path) and /onboarding redirects to /setup. Kept as a no-op so pages that still call it
+ * (settings) do not redirect new players away from settings, which stays open during setup.
  */
 export async function needsOnboarding(supabase: SupabaseClient, profileId: string) {
-  const { data, error } = await supabase.from("profiles").select("onboarded_at").eq("id", profileId).maybeSingle();
-  if (error || !data) return false;
-  return data.onboarded_at == null;
+  void supabase;
+  void profileId;
+  return false;
 }

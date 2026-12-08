@@ -6,6 +6,7 @@ import { BottleCap, monogram } from "@/components/BottleCap";
 import { Badge, BackgroundLayer, EffectLayer, Frame, nameStyle } from "@/components/Cosmetics";
 import { CountUp } from "@/components/CountUp";
 import { AllyButton } from "@/components/AllyButton";
+import { FinishCard } from "@/components/FinishCard";
 import { FollowButton } from "@/components/FollowButton";
 import { ReportButton } from "@/components/ReportButton";
 import { OnAirPlayer } from "@/components/OnAir";
@@ -90,7 +91,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const ranked = [...scores.entries()].sort((a, b) => b[1].score - a[1].score);
   const rank = ranked.findIndex(([id]) => id === profile.id) + 1 || null;
   const typeLabel = score?.player_type === "skilled" ? "Skilled" : score?.player_type === "persistent" ? "Persistent" : null;
-  const mainGame = favList[0]?.name ?? playList[0]?.name ?? profile.username;
+  // Main game from Player Setup (0010) first, then the old fallbacks.
+  const mainId = (profile as { main_game_id?: number | null }).main_game_id;
+  const mainGame = [...favList, ...playList].find((g) => g.id === mainId)?.name ?? favList[0]?.name ?? playList[0]?.name ?? profile.username;
 
   const ids = (myPostIds.data ?? []).map((p) => p.id);
   const { data: likeRows } = ids.length ? await supabase.from("post_likes").select("created_at").in("post_id", ids).neq("profile_id", profile.id) : { data: [] };
@@ -151,6 +154,12 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             </div>
             <div className="w-full sm:w-auto sm:pb-3 [&>*]:w-full sm:[&>*]:w-auto">{action}</div>
           </section>
+
+          {isMe && (
+            <div className="mt-8">
+              <FinishCard supabase={supabase} next={`/u/${profile.username}`} />
+            </div>
+          )}
 
           {onAir && (
             <div className="mt-8">
