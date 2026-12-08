@@ -136,9 +136,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
               </Frame>
               {onAir && <span className="onair-tag absolute -bottom-1 left-1/2 -translate-x-1/2">On air</span>}
             </div>
-            <div className="min-w-0 flex-1 pb-2">
+            <div className="min-w-0 flex-1 pb-2 sm:basis-[22rem]">
               <div className="flex min-w-0 items-center gap-3">
-                <h1 className={`type-poster truncate text-5xl sm:text-7xl ${nameLook.className}`} style={nameLook.style} dir="auto">
+                <h1 className={`type-poster line-clamp-2 min-w-0 text-4xl [overflow-wrap:anywhere] sm:text-6xl lg:text-7xl ${nameLook.className}`} style={nameLook.style} dir="auto">
                   {profile.display_name}
                 </h1>
                 <Badge badge={loadout.badge} size={34} />

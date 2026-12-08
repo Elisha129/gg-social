@@ -39,7 +39,7 @@ export function PostCard({ post, myId, linkToPost = true, index = 0 }: { post: P
           </p>
           {post.media_type === "image" && post.media_url && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={post.media_url} alt="" loading="lazy" className="mt-3 max-h-[520px] w-full rounded-2xl bg-void/40 object-cover ring-1 ring-frost/10" />
+            <img src={post.media_url} alt={`Image from ${a?.display_name ?? "a player"}${post.body ? `: ${post.body.slice(0, 120)}` : ""}`} loading="lazy" className="mt-3 max-h-[520px] w-full rounded-2xl bg-void/40 object-cover ring-1 ring-frost/10" />
           )}
 
           {post.game && (

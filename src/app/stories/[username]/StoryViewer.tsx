@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { deleteStory, markStorySeen } from "@/app/create/actions";
 import { Avatar } from "@/components/Avatar";
+import { ReportButton } from "@/components/ReportButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { ago, compact } from "@/lib/format";
 import { STORY_IMAGE_MS } from "@/lib/media";
@@ -36,6 +37,7 @@ export function StoryViewer({
   const [held, setHeld] = useState(false);
   const [muted, setMuted] = useState(true);
   const [confirming, setConfirming] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [deleting, startDelete] = useTransition();
   const videoRef = useRef<HTMLVideoElement>(null);
   const holdTimer = useRef<number | null>(null);
@@ -45,7 +47,7 @@ export function StoryViewer({
 
   const at = Math.min(idx, stories.length - 1);
   const story = stories[at];
-  const paused = held || confirming;
+  const paused = held || confirming || reporting;
 
   const close = useCallback(() => router.push("/feed"), [router]);
 
@@ -104,6 +106,7 @@ export function StoryViewer({
   // Keyboard and page scroll lock.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (reporting) return; // the report dialog handles its own keys
       if (e.key === "Escape") close();
       else if (e.key === "ArrowRight") go(1);
       else if (e.key === "ArrowLeft") go(-1);
@@ -119,7 +122,7 @@ export function StoryViewer({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
     };
-  }, [go, close]);
+  }, [go, close, reporting]);
 
   // Preload the next image.
   useEffect(() => {
@@ -246,6 +249,11 @@ export function StoryViewer({
                   )}
                 </svg>
               </button>
+            )}
+            {!isMine && (
+              <span className="font-mono text-frost/80 [&_button]:text-frost/80">
+                <ReportButton type="story" id={story.id} onOpenChange={setReporting} />
+              </span>
             )}
             <button type="button" onClick={close} aria-label="Close" className="press grid size-10 place-items-center rounded-full text-frost hover:bg-frost/10">
               <svg viewBox="0 0 24 24" className="size-6" aria-hidden>

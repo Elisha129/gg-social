@@ -16,9 +16,17 @@ export async function guard(needsSteam = true) {
   if (origin && URL.parse(origin)?.host !== h.get("host")) return { error: json({ error: "Forbidden." }, 403) };
   const me = await getUserId();
   if (!me) return { error: json({ error: "Sign in first." }, 401) };
-  if (needsSteam && !steamKey()) return { error: json({ error: "Steam linking is not switched on for this server yet (STEAM_API_KEY is missing)." }, 503) };
+  // Config details go to the server log only; players get one plain message.
+  const off = json({ error: "Steam linking is not switched on yet. Try again later." }, 503);
+  if (needsSteam && !steamKey()) {
+    console.warn("steam: STEAM_API_KEY is not set");
+    return { error: off };
+  }
   const admin = createAdminClient();
-  if (!admin) return { error: json({ error: "Steam linking is not switched on for this server yet (server key is missing)." }, 503) };
+  if (!admin) {
+    console.warn("steam: Supabase secret key is not set");
+    return { error: off };
+  }
   return { me, admin };
 }
 

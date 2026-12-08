@@ -11,11 +11,25 @@ const NOUN: Record<ReportTarget, string> = { post: "POST", gp: "GP", story: "sto
  * Report: opens a small dialog with a reason and an optional note, then creates a moderation flag
  * for admins. Works for posts, GP's, stories, comments, profiles and Ask an Expert questions and answers.
  */
-export function ReportButton({ type, id, variant = "text" }: { type: ReportTarget; id: string | number; variant?: "text" | "rail" | "pill" }) {
+export function ReportButton({
+  type,
+  id,
+  variant = "text",
+  onOpenChange,
+}: {
+  type: ReportTarget;
+  id: string | number;
+  variant?: "text" | "rail" | "pill";
+  /** Told when the dialog opens and closes (the story viewer pauses while it is open). */
+  onOpenChange?: (open: boolean) => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [state, action, pending] = useActionState<ReportState, FormData>(reportContent, {});
-  const open = () => ref.current?.showModal();
+  const open = () => {
+    ref.current?.showModal();
+    onOpenChange?.(true);
+  };
   const close = () => ref.current?.close();
 
   const trigger =
@@ -43,6 +57,7 @@ export function ReportButton({ type, id, variant = "text" }: { type: ReportTarge
       {trigger}
       <dialog
         ref={ref}
+        onClose={() => onOpenChange?.(false)}
         aria-labelledby={titleId}
         className="m-auto w-[min(92vw,440px)] rounded-[28px] bg-transparent p-0 text-frost backdrop:bg-void/70 backdrop:backdrop-blur-sm"
         onClick={(e) => e.target === e.currentTarget && close()}
