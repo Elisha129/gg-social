@@ -1,0 +1,157 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import type { AllyState } from "@/app/actions";
+import { AllyButton } from "@/components/AllyButton";
+import { Avatar } from "@/components/Avatar";
+import { FollowButton } from "@/components/FollowButton";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { PROFILE_LITE } from "@/lib/data";
+import { createClient, getUserId } from "@/lib/supabase/server";
+import type { ProfileLite } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Match" };
+
+type Rival = { profile_id: string; game_id: number; score: number | null; my_score: number | null; gap: number | null; shared_games: number };
+type Mate = { profile_id: string; platform_id: string; shared_games: number; fit: number; covers_game: number | null };
+
+export default async function MatchPage() {
+  const me = await getUserId();
+  if (!me) redirect("/login?next=/match");
+  const supabase = await createClient();
+
+  const [rivalsRes, matesRes] = await Promise.all([
+    supabase.rpc("match_rivals", { target: me, lim: 12 }),
+    supabase.rpc("match_teammates", { target: me, lim: 12 }),
+  ]);
+  const rivals = (rivalsRes.data ?? []) as Rival[];
+  const mates = (matesRes.data ?? []) as Mate[];
+  const ids = [...new Set([...rivals.map((r) => r.profile_id), ...mates.map((m) => m.profile_id)])];
+  const gameIds = [...new Set([...rivals.map((r) => r.game_id), ...mates.map((m) => m.covers_game)].filter((g): g is number => g != null))];
+
+  const [people, games, platforms, follows, followers, bonds] = await Promise.all([
+    ids.length ? supabase.from("profiles").select(PROFILE_LITE).in("id", ids) : Promise.resolve({ data: [] }),
+    gameIds.length ? supabase.from("games").select("id, name").in("id", gameIds) : Promise.resolve({ data: [] }),
+    supabase.from("platforms").select("id, name"),
+    ids.length ? supabase.from("follows").select("following_id").eq("follower_id", me).in("following_id", ids) : Promise.resolve({ data: [] }),
+    ids.length ? supabase.from("follows").select("follower_id").eq("following_id", me).in("follower_id", ids) : Promise.resolve({ data: [] }),
+    ids.length ? supabase.from("allies").select("requester_id, addressee_id, status").or(`requester_id.eq.${me},addressee_id.eq.${me}`) : Promise.resolve({ data: [] }),
+  ]);
+  const pmap = new Map(((people.data ?? []) as ProfileLite[]).map((p) => [p.id, p]));
+  const gname = new Map(((games.data ?? []) as { id: number; name: string }[]).map((g) => [g.id, g.name]));
+  const platName = new Map(((platforms.data ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+  const iFollow = new Set(((follows.data ?? []) as { following_id: string }[]).map((f) => f.following_id));
+  const followsMe = new Set(((followers.data ?? []) as { follower_id: string }[]).map((f) => f.follower_id));
+  const ally = new Map<string, AllyState>();
+  for (const b of (bonds.data ?? []) as { requester_id: string; addressee_id: string; status: string }[]) {
+    const other = b.requester_id === me ? b.addressee_id : b.requester_id;
+    ally.set(other, b.status === "accepted" ? "allies" : b.requester_id === me ? "sent" : "received");
+  }
+
+  const actions = (id: string) => (
+    <div className="flex flex-wrap gap-2">
+      <FollowButton targetId={id} following={iFollow.has(id)} followsMe={followsMe.has(id)} />
+      <AllyButton targetId={id} state={ally.get(id) ?? "none"} />
+    </div>
+  );
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <p className="eyebrow">Rivals · teammates</p>
+      <h1 className="type-poster mt-2 text-8xl sm:text-[140px]">
+        Match <span className="text-holo">up.</span>
+      </h1>
+      <p className="mt-3 max-w-prose text-muted">
+        Rivals play your game at your level. Teammates share your platform and games, and are strong where you are not. Built from GG scores, games and
+        platforms.
+      </p>
+
+      <Section title="Rivals" sub="Same game, closest skill" empty={rivals.length === 0}>
+        {rivals.map((r, i) => {
+          const p = pmap.get(r.profile_id);
+          if (!p) return null;
+          const game = gname.get(r.game_id) ?? "your game";
+          return (
+            <Card key={p.id} p={p} i={i} actions={actions(p.id)}>
+              {r.score != null && r.my_score != null ? (
+                <>
+                  <span className="text-frost">{game}</span> · <span className="num text-cyan">{Math.round(r.score)}</span> vs your{" "}
+                  <span className="num">{Math.round(r.my_score)}</span>
+                </>
+              ) : (
+                <>
+                  Also plays <span className="text-frost">{game}</span>
+                </>
+              )}
+              {r.shared_games > 1 && <> · {r.shared_games} shared games</>}
+            </Card>
+          );
+        })}
+      </Section>
+
+      <Section title="Teammates" sub="Same platform, complementary" empty={mates.length === 0}>
+        {mates.map((m, i) => {
+          const p = pmap.get(m.profile_id);
+          if (!p) return null;
+          return (
+            <Card key={p.id} p={p} i={i} actions={actions(p.id)} badge={`${Math.round(m.fit)}% fit`}>
+              <span className="text-frost">{platName.get(m.platform_id) ?? m.platform_id}</span> · {m.shared_games} shared game{m.shared_games === 1 ? "" : "s"}
+              {m.covers_game != null && gname.get(m.covers_game) && (
+                <>
+                  {" "}
+                  · strong in <span className="text-frost">{gname.get(m.covers_game)}</span>
+                </>
+              )}
+            </Card>
+          );
+        })}
+      </Section>
+    </div>
+  );
+}
+
+function Section({ title, sub, empty, children }: { title: string; sub: string; empty: boolean; children: React.ReactNode }) {
+  return (
+    <section className="mt-12">
+      <div className="flex items-end justify-between">
+        <h2 className="type-poster text-5xl">{title}</h2>
+        <span className="eyebrow">{sub}</span>
+      </div>
+      {empty ? (
+        <p className="mt-4 text-sm text-muted">
+          No matches yet.{" "}
+          <Link href="/settings" className="text-frost underline underline-offset-4">
+            Add your games and platforms, or link Steam
+          </Link>
+          .
+        </p>
+      ) : (
+        <ul className="mt-5 grid gap-3 sm:grid-cols-2">{children}</ul>
+      )}
+    </section>
+  );
+}
+
+function Card({ p, i, badge, actions, children }: { p: ProfileLite; i: number; badge?: string; actions: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <li className="reveal" style={{ ["--i" as string]: i }}>
+      <div data-spot className="glass flex h-full flex-col gap-4 rounded-[22px] p-4">
+        <Link href={`/u/${p.username}`} className="flex items-center gap-3">
+          <Avatar profile={p} size="lg" />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className="truncate font-bold" dir="auto">
+                {p.display_name}
+              </span>
+              {p.is_verified && <VerifiedBadge />}
+            </span>
+            <span className="block truncate font-mono text-xs text-muted">@{p.username}</span>
+          </span>
+          {badge && <span className="num shrink-0 text-sm text-cyan">{badge}</span>}
+        </Link>
+        <p className="text-sm text-muted">{children}</p>
+        <div className="mt-auto">{actions}</div>
+      </div>
+    </li>
+  );
+}

@@ -4,9 +4,11 @@ import { Avatar } from "@/components/Avatar";
 import { GameArt } from "@/components/GameArt";
 import { GpPlayer } from "@/components/GpPlayer";
 import { LikeButton } from "@/components/LikeButton";
+import { ReportButton } from "@/components/ReportButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { hydratePosts } from "@/lib/data";
 import { compact } from "@/lib/format";
+import { clock } from "@/lib/media";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost } from "@/lib/types";
 
@@ -90,6 +92,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
                       <span className="num text-xs text-frost">{compact(g.view_count)}</span>
                       <span className="sr-only">views</span>
                     </span>
+                    {me && me !== g.author_id && <ReportButton type="gp" id={g.id} variant="rail" />}
                   </div>
 
                   <div className="absolute right-20 bottom-28 left-4 z-10 space-y-2 [text-shadow:0_1px_3px_rgb(8_7_15/.95)] sm:bottom-8">
@@ -109,7 +112,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
                           <span className="font-mono text-[11px] font-bold tracking-wider uppercase">{g.game.name}</span>
                         </Link>
                       )}
-                      {g.duration_s && <span className="num text-[11px] text-frost/70">0:{String(g.duration_s).padStart(2, "0")}</span>}
+                      {g.duration_s && <span className="num text-[11px] text-frost/70">{clock(Number(g.duration_s))}</span>}
                     </div>
                   </div>
                 </div>

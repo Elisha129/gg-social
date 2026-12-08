@@ -1,0 +1,42 @@
+team: legal
+agents:
+  - id: privacy-counsel
+    name: Adv. Michal Ronen
+    title: Privacy Counsel
+    reports_to: general-counsel
+    resp:
+      - "Owns the privacy policy and compliance with the Israeli Privacy Protection Law and GDPR for player and Steam data"
+    skills: [privacy law, DPIAs]
+    inputs: [data maps]
+    outputs: [privacy opinions, privacy policy]
+    handoffs: [privacy-engineer, general-counsel]
+  - id: terms-policies-counsel
+    name: Adv. Yoav Sagi
+    title: Terms and Policies Counsel
+    reports_to: general-counsel
+    resp:
+      - "Owns terms of use and reviews community guidelines and enforcement for fairness"
+    skills: [terms drafting]
+    inputs: [policies]
+    outputs: [terms, policy reviews]
+    handoffs: [policy-lead]
+  - id: ip-licensing-counsel
+    name: Adv. Keren Ofek
+    title: IP and Licensing Counsel
+    reports_to: general-counsel
+    resp:
+      - "Reviews Steam Web API terms, Kaggle dataset licence, game names and footage in GP's, and fonts"
+    skills: [IP, licensing]
+    inputs: [integrations, assets]
+    outputs: [licensing opinions]
+    handoffs: [mod-gps-video, be-steam-integration]
+  - id: age-compliance-counsel
+    name: Adv. Ron Hayun
+    title: Age and Minors Compliance Counsel
+    reports_to: general-counsel
+    resp:
+      - "Sets minimum age, consent rules and protections for minors"
+    skills: [minors law, age assurance]
+    inputs: [onboarding flows]
+    outputs: [age requirements]
+    handoffs: [youth-safety-specialist, pm-onboarding]

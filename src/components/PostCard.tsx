@@ -6,6 +6,7 @@ import type { PostView } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { GameArt } from "./GameArt";
 import { LikeButton } from "./LikeButton";
+import { ReportButton } from "./ReportButton";
 import { VerifiedBadge } from "./VerifiedBadge";
 
 /** Feed card: glass with a pointer spotlight; the tagged game lends its colour and cover art. */
@@ -36,6 +37,10 @@ export function PostCard({ post, myId, linkToPost = true, index = 0 }: { post: P
           <p className="mt-2 text-[15.5px] leading-relaxed break-words whitespace-pre-wrap text-frost/95" dir="auto">
             {post.body}
           </p>
+          {post.media_type === "image" && post.media_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={post.media_url} alt={`Image from ${a?.display_name ?? "a player"}${post.body ? `: ${post.body.slice(0, 120)}` : ""}`} loading="lazy" className="mt-3 max-h-[520px] w-full rounded-2xl bg-void/40 object-cover ring-1 ring-frost/10" />
+          )}
 
           {post.game && (
             <Link
@@ -71,6 +76,11 @@ export function PostCard({ post, myId, linkToPost = true, index = 0 }: { post: P
                   Delete
                 </button>
               </form>
+            )}
+            {myId && myId !== post.author_id && (
+              <span className="ms-auto">
+                <ReportButton type={post.kind} id={post.id} />
+              </span>
             )}
           </footer>
         </div>

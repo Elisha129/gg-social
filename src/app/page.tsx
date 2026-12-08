@@ -4,6 +4,7 @@ import { AuthShell } from "@/components/AuthShell";
 import { BottleCap } from "@/components/BottleCap";
 import { GameArt } from "@/components/GameArt";
 import { PlayerCard } from "@/components/PlayerCard";
+import { SiteFooter } from "@/components/SiteFooter";
 import { Ticker } from "@/components/Ticker";
 import { getUserId } from "@/lib/supabase/server";
 
@@ -98,6 +99,8 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      <SiteFooter />
     </>
   );
 }

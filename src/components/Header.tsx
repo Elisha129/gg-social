@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getPings, splitPings } from "@/lib/data";
+import { countUnseenDrops } from "@/lib/loadout";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
 import { Dock } from "./Dock";
@@ -30,11 +31,13 @@ export async function Header() {
   }
 
   const supabase = await createClient();
+  const newDrops = countUnseenDrops(supabase, userId);
   const [{ data: me }, pings] = await Promise.all([
     supabase.from("profiles").select("id, username, display_name, avatar_url, is_verified").eq("id", userId).single<ProfileLite>(),
     getPings(supabase, userId, 30),
   ]);
   const fresh = splitPings(pings).today.length;
+  const unseen = await newDrops;
 
   return (
     <>
@@ -54,6 +57,20 @@ export async function Header() {
                 <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-cyan px-1.5 text-xs text-void shadow-[0_0_14px_rgb(25_230_255/.6)]">{fresh}</span>
               ) : (
                 <span className="num text-sm text-muted">0</span>
+              )}
+            </Link>
+            <Link
+              href="/locker"
+              aria-label={unseen ? `Locker, ${unseen} new drop${unseen > 1 ? "s" : ""}` : "Locker"}
+              className={`press flex h-10 items-center gap-2 rounded-full px-3 font-display text-sm font-black tracking-[0.08em] uppercase hover:bg-raised ${unseen ? "text-frost" : "text-muted hover:text-frost"}`}
+            >
+              {unseen ? (
+                <>
+                  <span className="live-dot size-2 rounded-full bg-pink shadow-[0_0_12px_rgb(255_46_136/.9)]" />
+                  New drop
+                </>
+              ) : (
+                "Locker"
               )}
             </Link>
             <Link

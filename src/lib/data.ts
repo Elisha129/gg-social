@@ -4,6 +4,17 @@ import type { FeedPost, Game, PostView, ProfileLite } from "./types";
 
 export const PROFILE_LITE = "id, username, display_name, avatar_url, is_verified";
 
+/**
+ * Suspension / ban reasons live in profile_moderation (migration 0009), readable only by the
+ * player and admins. Select it with STATUS_REASON and read it with statusReason(row).
+ */
+export const STATUS_REASON = "profile_moderation(status_reason)";
+export function statusReason(row: unknown): string | null {
+  const m = (row as { profile_moderation?: unknown } | null)?.profile_moderation;
+  const one = (Array.isArray(m) ? m[0] : m) as { status_reason?: string | null } | null | undefined;
+  return one?.status_reason ?? null;
+}
+
 /** Adds author, game and "did I like it" to raw feed rows. */
 export async function hydratePosts(
   supabase: SupabaseClient,
@@ -83,12 +94,13 @@ export async function getPings(supabase: SupabaseClient, me: string, limit = 40)
 
 /** gg received and progress to the next drop. */
 export async function getDropProgress(supabase: SupabaseClient, profileId: string) {
-  const [{ count }, { data: s }] = await Promise.all([
-    supabase.from("gg_ledger").select("*", { count: "exact", head: true }).eq("receiver_id", profileId),
+  const [{ data: p }, { data: s }] = await Promise.all([
+    // gg_earned is kept by the drop_on_gg trigger; the ledger itself is private (migration 0009).
+    supabase.from("profiles").select("gg_earned").eq("id", profileId).maybeSingle(),
     supabase.from("drop_settings").select("gg_per_drop").maybeSingle(),
   ]);
   const per = s?.gg_per_drop ?? 25;
-  const total = count ?? 0;
+  const total = Number(p?.gg_earned ?? 0);
   return { total, per, into: total % per, left: per - (total % per) };
 }
 

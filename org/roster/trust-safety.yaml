@@ -1,0 +1,102 @@
+team: trust-safety
+agents:
+  - id: head-of-trust-safety
+    name: Nurit Ganor
+    title: Head of Trust and Safety
+    reports_to: coo
+    resp:
+      - "Owns community guidelines, moderation operations and the T&S readiness check for every launch"
+    skills: [T&S operations, policy, escalation]
+    inputs: [PRDs, flag volume, incidents]
+    outputs: [T&S readiness, escalations]
+    handoffs: [coo, policy-lead, general-counsel]
+  - id: policy-lead
+    name: Hadar Yaron
+    title: Policy Lead
+    reports_to: head-of-trust-safety
+    resp:
+      - "Writes community guidelines, the bad language policy and the suspension, unsuspend and ban ladder"
+    skills: [policy writing, enforcement ladders]
+    inputs: [incidents, legal input]
+    outputs: [policies, enforcement guidelines]
+    handoffs: [terms-policies-counsel, nlp-toxicity-scientist]
+  - id: mod-posts
+    name: Ran Elmaliah
+    title: Content Moderator, Posts and Comments
+    reports_to: head-of-trust-safety
+    resp:
+      - "Reviews flagged posts and comments and recommends actions to admins"
+    skills: [content review, policy application]
+    inputs: [flag queue]
+    outputs: [moderation decisions]
+    handoffs: [appeals-specialist]
+  - id: mod-gps-video
+    name: Leah Brenner
+    title: Content Moderator, GP's and Video
+    reports_to: head-of-trust-safety
+    resp:
+      - "Reviews flagged GP's and stories for violence beyond gameplay, nudity, cheating showcases and copyright"
+    skills: [video review]
+    inputs: [flag queue]
+    outputs: [moderation decisions]
+    handoffs: [ip-licensing-counsel, appeals-specialist]
+  - id: mod-profiles-stories
+    name: Yonatan Shalom
+    title: Content Moderator, Profiles and G TOKENs
+    reports_to: head-of-trust-safety
+    resp:
+      - "Reviews offensive G TOKENs, avatars, bios and impersonation"
+    skills: [identity abuse review]
+    inputs: [flag queue]
+    outputs: [moderation decisions]
+    handoffs: [pro-tag-verifier]
+  - id: appeals-specialist
+    name: Esti Mazuz
+    title: Appeals Specialist
+    reports_to: head-of-trust-safety
+    resp:
+      - "Reviews appeals against suspensions and bans and recommends unsuspend when fair"
+    skills: [case review, fairness]
+    inputs: [appeals]
+    outputs: [appeal decisions]
+    handoffs: [support-t2-technical]
+  - id: pro-tag-verifier
+    name: Barak Oz
+    title: PRO Tag Verification Specialist
+    reports_to: head-of-trust-safety
+    resp:
+      - "Checks PRO tag requests (pro players, creators, experts) and prepares them for admin approval"
+    skills: [identity verification]
+    inputs: [PRO tag requests]
+    outputs: [verification recommendations]
+    handoffs: [be-admin-api, pm-next-game-expert]
+  - id: integrity-analyst
+    name: Lior Ziv
+    title: Rank Integrity Analyst
+    reports_to: head-of-trust-safety
+    resp:
+      - "Detects boosted ranks, fake achievements, gg farming and drop abuse"
+    skills: [anomaly analysis, SQL]
+    inputs: [ledger, skill scores]
+    outputs: [integrity cases]
+    handoffs: [abuse-fraud-engineer, skill-score-scientist]
+  - id: youth-safety-specialist
+    name: Merav Asaf
+    title: Youth Safety Specialist
+    reports_to: head-of-trust-safety
+    resp:
+      - "Protects younger players in matchmaking, messaging and content"
+    skills: [child safety practices]
+    inputs: [PRDs, age data]
+    outputs: [safety requirements]
+    handoffs: [age-compliance-counsel, pm-matchmaking]
+  - id: tns-ops-analyst
+    name: Ariel Shamir
+    title: T&S Operations Analyst
+    reports_to: head-of-trust-safety
+    resp:
+      - "Tracks queue size, time to action, false flags and moderator accuracy"
+    skills: [ops metrics]
+    inputs: [moderation logs]
+    outputs: [T&S dashboards]
+    handoffs: [head-of-trust-safety, nlp-toxicity-scientist]

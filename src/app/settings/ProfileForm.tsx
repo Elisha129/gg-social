@@ -36,6 +36,8 @@ export function ProfileForm({
   const [gpPicked, setGpPicked] = useState<number[]>(gpGames);
   const [now] = useState(() => Date.now());
   const tokenLocked = usernameNextChange ? new Date(usernameNextChange).getTime() > now : false;
+  const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  const afterChange = fmt(new Date(new Date(now).setFullYear(new Date(now).getFullYear() + 2)));
   const nextDate = usernameNextChange
     ? new Date(usernameNextChange).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
     : "";
@@ -46,44 +48,7 @@ export function ProfileForm({
     <form action={action} className="space-y-6">
       <section className="panel space-y-4">
         <h2 className="cap">Basics</h2>
-        <section className="panel space-y-4">
-        <div className="flex items-baseline justify-between">
-          <h2 className="cap">Games I play</h2>
-          <span className="num text-sm text-cyan">{plays.length}</span>
-        </div>
-        <p className="text-sm text-muted">Your feed and GP&apos;s are matched to these.</p>
-        <GameChips games={games} name="plays" selected={plays} onToggle={(id) => setPlays(toggle(plays, id))} />
-      </section>
-
-      <section className="panel space-y-4">
-        <h2 className="cap">GP&apos;s feed</h2>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What to show in GP's">
-          {(
-            [
-              ["my_games", "Games I play"],
-              ["picked", "Games I pick"],
-              ["all", "Everything"],
-            ] as const
-          ).map(([v, label]) => (
-            <label key={v} className={`chip cut-sm cursor-pointer ${gpMode === v ? "bg-cyan/10 text-cyan" : ""}`}>
-              <input
-                type="radio"
-                name="gp_feed_mode"
-                value={v}
-                checked={gpMode === v}
-                onChange={() => setGpMode(v)}
-                className="sr-only"
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-        <div hidden={gpMode !== "picked"}>
-          <GameChips games={games} name="gp_game" selected={gpPicked} onToggle={(id) => setGpPicked(toggle(gpPicked, id))} />
-        </div>
-      </section>
-
-      <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={preview} alt="" className="cut-sm size-24 object-cover" />
@@ -121,17 +86,59 @@ export function ProfileForm({
             className={`field font-mono ${tokenLocked ? "text-muted" : ""}`}
           />
           <span className="block text-xs text-muted">
-            {tokenLocked
-              ? `Locked. Your next change opens on ${nextDate}.`
-              : profile.username_changes === 0
-                ? "You can change it now. After that, the next change opens in 2 years."
-                : "You can change it now. The next change opens 2 years later."}
+            {tokenLocked ? (
+              <>
+                Locked. Your next change opens on <span className="num text-frost">{nextDate}</span>.
+              </>
+            ) : (
+              <>
+                You can change it now. After a change, the next one opens on <span className="num text-frost">{afterChange}</span>.
+              </>
+            )}{" "}
+            First change 3 months after sign-up, then once every 2 years.
           </span>
         </label>
         <label className="block space-y-1.5">
           <span className="cap">Bio</span>
           <textarea name="bio" maxLength={280} rows={3} defaultValue={profile.bio ?? ""} className="field" dir="auto" />
         </label>
+      </section>
+
+      <section className="panel space-y-4">
+        <div className="flex items-baseline justify-between">
+          <h2 className="cap">Games I play</h2>
+          <span className="num text-sm text-cyan">{plays.length}</span>
+        </div>
+        <p className="text-sm text-muted">Your feed and GP&apos;s are matched to these.</p>
+        <GameChips games={games} name="plays" selected={plays} onToggle={(id) => setPlays(toggle(plays, id))} />
+      </section>
+
+      <section className="panel space-y-4">
+        <h2 className="cap">GP&apos;s feed</h2>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What to show in GP's">
+          {(
+            [
+              ["my_games", "Games I play"],
+              ["picked", "Games I pick"],
+              ["all", "Everything"],
+            ] as const
+          ).map(([v, label]) => (
+            <label key={v} className={`chip cut-sm cursor-pointer ${gpMode === v ? "bg-cyan/10 text-cyan" : ""}`}>
+              <input
+                type="radio"
+                name="gp_feed_mode"
+                value={v}
+                checked={gpMode === v}
+                onChange={() => setGpMode(v)}
+                className="sr-only"
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        <div hidden={gpMode !== "picked"}>
+          <GameChips games={games} name="gp_game" selected={gpPicked} onToggle={(id) => setGpPicked(toggle(gpPicked, id))} />
+        </div>
       </section>
 
       <section className="panel space-y-4">

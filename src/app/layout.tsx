@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { JetBrains_Mono, Pixelify_Sans, Rubik, Saira } from "next/font/google";
+import { AccountGate } from "@/components/AccountGate";
 import { Header } from "@/components/Header";
 import { PointerFx } from "@/components/PointerFx";
 import { SetupNotice } from "@/components/SetupNotice";
@@ -16,6 +17,9 @@ export const viewport = { viewportFit: "cover", themeColor: "#08070f" };
 export const metadata: Metadata = {
   title: { default: "GG · Every game. One rank.", template: "%s · GG" },
   description: "The social network for players. Every game. One rank.",
+  applicationName: "GG",
+  // Installed on iOS: full screen, dark status bar over the Void background.
+  appleWebApp: { capable: true, title: "GG", statusBarStyle: "black-translucent" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -30,7 +34,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <>
             <PointerFx />
             <Header />
-            <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 sm:pt-8">{children}</main>
+            <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 sm:pt-8">
+              <AccountGate>{children}</AccountGate>
+            </main>
           </>
         ) : (
           <SetupNotice />

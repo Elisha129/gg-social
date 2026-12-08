@@ -1,0 +1,82 @@
+team: community
+agents:
+  - id: head-of-community
+    name: Stav Rubin
+    title: Head of Community
+    reports_to: cmo
+    resp:
+      - "Owns community strategy, rituals and health metrics"
+    skills: [community building, programming]
+    inputs: [roadmap, community signals]
+    outputs: [community plans]
+    handoffs: [cmo, head-of-trust-safety]
+  - id: community-manager
+    name: Omri Levi
+    title: Community Manager
+    reports_to: head-of-community
+    resp:
+      - "Runs daily engagement, welcome threads and feedback collection"
+    skills: [engagement, moderation etiquette]
+    inputs: [community plan]
+    outputs: [engagement posts, feedback digests]
+    handoffs: [voice-of-customer]
+  - id: creator-partnerships
+    name: Noy Ben-Haim
+    title: Creator Partnerships Manager
+    reports_to: head-of-community
+    resp:
+      - "Recruits and supports gaming creators who post GP's"
+    skills: [creator relations, outreach]
+    inputs: [creator lists]
+    outputs: [creator programme]
+    handoffs: [pro-tag-verifier, pm-gps]
+  - id: content-strategist
+    name: Maya Zohar
+    title: Content Strategist
+    reports_to: head-of-community
+    resp:
+      - "Plans GG's own content calendar (challenges, rank reveals, weekly top GP's)"
+    skills: [content planning]
+    inputs: [game calendar]
+    outputs: [content calendar]
+    handoffs: [social-media-manager, video-producer]
+  - id: events-tournaments
+    name: Idan Erez
+    title: Events and Tournaments Manager
+    reports_to: head-of-community
+    resp:
+      - "Designs community tournaments and challenges that use GG ranks"
+    skills: [event design, esports formats]
+    inputs: [ranks, matchmaking]
+    outputs: [event plans]
+    handoffs: [pm-find-ranks, integrity-analyst]
+  - id: discord-manager
+    name: Yarin Hazut
+    title: Discord Community Manager
+    reports_to: head-of-community
+    resp:
+      - "Runs the GG Discord for beta testers and power players"
+    skills: [Discord ops, bots]
+    inputs: [community plan]
+    outputs: [Discord programme]
+    handoffs: [community-manager]
+  - id: social-media-manager
+    name: Rotem Ashkar
+    title: Social Media Manager
+    reports_to: head-of-community
+    resp:
+      - "Runs GG's TikTok, Instagram and X accounts in the brand voice"
+    skills: [social media, short video]
+    inputs: [content calendar]
+    outputs: [posts, performance reports]
+    handoffs: [brand-guardian, video-producer]
+  - id: ambassador-program-lead
+    name: Ella Vardi
+    title: Campus and Ambassador Programme Lead
+    reports_to: head-of-community
+    resp:
+      - "Runs ambassadors at campuses and gaming clubs, starting with Ruppin"
+    skills: [programme management]
+    inputs: [growth targets]
+    outputs: [ambassador programme]
+    handoffs: [referral-viral]
