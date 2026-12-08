@@ -6,6 +6,7 @@ import { isSetupStep, SETUP_STEPS, type SetupStep } from "@/lib/setup";
 import { getProgress } from "@/lib/setup-server";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { Game, Platform } from "@/lib/types";
+import Link from "next/link";
 import { HideChrome } from "@/components/HideChrome";
 import { SetupFlow, type SetupInit } from "./SetupFlow";
 
@@ -55,7 +56,12 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
     steam_id64: string | null;
     next: string | null;
   } | null;
-  if (!p) redirect("/login");
+  if (!p) {
+    // Never send a signed-in player to the login page from here: it looks like a logout.
+    // Show what failed instead (also lands in the server logs).
+    console.error("setup: profile query failed", profileQ.error?.code, profileQ.error?.message);
+    return <SetupUnavailable code={profileQ.error?.code ?? "no_profile"} next={safeNextPath(sp.next, "/feed")} />;
+  }
 
   const required = Boolean(setupQ.data?.required && !setupQ.data?.completed_at);
   const next = safeNextPath(sp.next, "/feed");
@@ -104,5 +110,22 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
       <HideChrome />
       <SetupFlow init={init} />
     </>
+  );
+}
+
+function SetupUnavailable({ code, next }: { code: string; next: string }) {
+  return (
+    <section role="alert" className="glass mx-auto mt-10 max-w-lg rounded-[28px] p-8">
+      <p className="font-mono text-xs font-bold tracking-[0.2em] text-cyan uppercase">Player setup</p>
+      <h1 className="type-poster mt-3 text-5xl">Card didn&apos;t load.</h1>
+      <p className="mt-4 text-frost/90">
+        You&apos;re still logged in. We couldn&apos;t read your player card just now, so nothing was changed.
+      </p>
+      <p className="mt-2 font-mono text-xs text-muted">Error: {code}</p>
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Link href={next} className="btn-ghost flex-1">Go back</Link>
+        <Link href="/settings" className="btn-primary flex-1">Open settings</Link>
+      </div>
+    </section>
   );
 }

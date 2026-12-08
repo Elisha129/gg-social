@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/AuthShell";
+import { safeNextPath } from "@/lib/safe-next";
+import { getUserId } from "@/lib/supabase/server";
 import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "Log in" };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const sp = await searchParams;
-  const next = typeof sp.next === "string" ? sp.next : "/feed";
+  const next = safeNextPath(sp.next, "/feed");
+  // Already signed in: never show the login form (it reads as "you were logged out").
+  if (await getUserId()) redirect(next.startsWith("/login") ? "/feed" : next);
   const confirmed = sp.confirmed === "1";
   return (
     <AuthShell eyebrow="Welcome back" title="Back in" accent="the game." panel>
