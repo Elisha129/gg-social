@@ -1,6 +1,8 @@
 import { Avatar } from "./Avatar";
+import { Badge, BackgroundLayer, EffectLayer, Frame, nameStyle } from "./Cosmetics";
 import { HoloCard } from "./HoloCard";
 import { Logo } from "./Logo";
+import type { Loadout } from "@/lib/cosmetics";
 import type { ProfileLite } from "@/lib/types";
 
 /** GG's signature object: a holographic player card with the one number that matters. */
@@ -11,6 +13,7 @@ export function PlayerCard({
   rank,
   type,
   gg,
+  loadout,
   className = "",
 }: {
   profile: ProfileLite;
@@ -19,20 +22,30 @@ export function PlayerCard({
   rank: number | null;
   type: "skilled" | "persistent" | null;
   gg: number;
+  /** Equipped cosmetics (drops). Optional: the card renders plain without them. */
+  loadout?: Loadout;
   className?: string;
 }) {
+  const name = nameStyle(loadout?.name_color);
   return (
     <HoloCard className={className}>
-      <div className="flex aspect-[5/7] flex-col p-5">
+      <BackgroundLayer bg={loadout?.background} className="opacity-70" />
+      <EffectLayer effect={loadout?.effect} />
+      <div className="relative flex aspect-[5/7] flex-col p-5">
         <div className="flex items-center justify-between">
           <Logo className="h-6 w-auto" />
           <span className="font-mono text-[10px] tracking-[0.2em] text-frost/70">PLAYER CARD · S1</span>
         </div>
         <div className="mt-5 flex items-center gap-3">
-          <Avatar profile={profile} size="lg" ring="story" />
+          <Frame frame={loadout?.frame}>
+            <Avatar profile={profile} size="lg" ring={loadout?.frame ? undefined : "story"} />
+          </Frame>
           <div className="min-w-0">
-            <p className="type-title truncate text-3xl" dir="auto">
-              {profile.display_name}
+            <p className="flex items-center gap-2">
+              <span className={`type-title truncate text-3xl ${name.className}`} style={name.style} dir="auto">
+                {profile.display_name}
+              </span>
+              <Badge badge={loadout?.badge} size={22} />
             </p>
             <p className="truncate font-mono text-xs text-frost/60">@{profile.username}</p>
           </div>
