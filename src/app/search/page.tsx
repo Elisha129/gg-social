@@ -6,6 +6,7 @@ import { PostCard } from "@/components/PostCard";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { cleanSearch, getScores, hydratePosts, PROFILE_LITE } from "@/lib/data";
 import { compact, num } from "@/lib/format";
+import { getGameRanking, getRankedGames } from "@/lib/skill";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost, ProfileLite } from "@/lib/types";
 
@@ -22,6 +23,7 @@ export default async function FindPage({ searchParams }: PageProps<"/search">) {
   const sp = await searchParams;
   const q = cleanSearch(typeof sp.q === "string" ? sp.q : "");
   const gameId = Number(sp.game) || null;
+  const gameRank = Number(sp.game_rank) || null;
   const tab: Tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as Tab) : "players";
   const me = await getUserId();
 
@@ -61,7 +63,19 @@ export default async function FindPage({ searchParams }: PageProps<"/search">) {
 
       {tab === "players" && <Players q={q} me={me} />}
       {tab === "games" && <Games q={q} />}
-      {tab === "ranks" && <Ranks me={me} />}
+      {tab === "ranks" && <Ranks me={me} gameRank={gameRank} />}
+
+      <nav aria-label="Play together" className="mt-10 grid grid-cols-2 gap-3">
+        {[
+          { href: "/match", t: "Match", d: "Rivals at your level, teammates who fill your gaps." },
+          { href: "/ask", t: "Ask", d: "Questions answered by the best players of each game." },
+        ].map((l) => (
+          <Link key={l.href} href={l.href} data-spot className="glass press rounded-[22px] p-5 hover:bg-frost/5">
+            <span className="type-title block text-3xl">{l.t} →</span>
+            <span className="mt-1 block text-sm text-muted">{l.d}</span>
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }
@@ -137,11 +151,31 @@ async function Games({ q }: { q: string }) {
   );
 }
 
-async function Ranks({ me }: { me: string | null }) {
+async function Ranks({ me, gameRank }: { me: string | null; gameRank: number | null }) {
   const supabase = await createClient();
-  const scores = await getScores(supabase);
-  const ranked = [...scores.entries()].sort((a, b) => b[1].score - a[1].score);
-  if (!ranked.length) return <Empty line="Rank pending." sub="Scores appear once players link Steam." />;
+  const [scores, rankedGames] = await Promise.all([getScores(supabase), getRankedGames(supabase)]);
+  const current = gameRank ? rankedGames.find((g) => g.id === gameRank) : undefined;
+  const ranked = current
+    ? (await getGameRanking(supabase, current.id)).map(({ id, s }) => [id, s] as const)
+    : [...scores.entries()].sort((a, b) => b[1].score - a[1].score);
+  const chips = rankedGames.length > 0 && (
+    <nav aria-label="Rank by game" className="no-scrollbar -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+      {[{ id: 0, name: "Overall" }, ...rankedGames].map((g) => {
+        const on = (current?.id ?? 0) === g.id;
+        return (
+          <Link
+            key={g.id}
+            href={g.id ? `/search?tab=ranks&game_rank=${g.id}` : "/search?tab=ranks"}
+            aria-current={on ? "page" : undefined}
+            className={`press shrink-0 rounded-full px-4 py-1.5 font-mono text-[11px] font-bold tracking-[0.12em] whitespace-nowrap uppercase ring-1 ${on ? "bg-cyan/15 text-cyan ring-cyan/50" : "text-muted ring-frost/10 hover:text-frost"}`}
+          >
+            {g.name}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+  if (!ranked.length) return <>{chips}<Empty line="Rank pending." sub="Scores appear once players link Steam." /></>;
   const { data } = await supabase.from("profiles").select(PROFILE_LITE).in("id", ranked.slice(0, 100).map(([id]) => id).concat(me ?? []));
   const pmap = new Map(((data ?? []) as ProfileLite[]).map((p) => [p.id, p]));
   const myIdx = me ? ranked.findIndex(([id]) => id === me) : -1;
@@ -156,8 +190,9 @@ async function Ranks({ me }: { me: string | null }) {
 
   return (
     <>
+      {chips}
       <div className="mt-8 mb-4 flex items-baseline justify-between">
-        <p className="eyebrow">All games · overall · season 1</p>
+        <p className="eyebrow">{current ? `${current.name} · skill in this game` : "All games · overall · season 1"}</p>
         <p className="num text-xs text-muted">{num(ranked.length)} players</p>
       </div>
 

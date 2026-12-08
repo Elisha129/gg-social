@@ -3,6 +3,8 @@ import { compact } from "@/lib/format";
 import type { ProfileLite } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { GameArt } from "./GameArt";
+import { NextGamePick } from "./NextGamePick";
+import type { Pick } from "@/lib/skill";
 import { PlayerCard } from "./PlayerCard";
 import { VerifiedBadge } from "./VerifiedBadge";
 
@@ -16,6 +18,7 @@ export function RightRail({
   drop,
   top,
   games,
+  picks = [],
 }: {
   me: ProfileLite;
   mine: Score | undefined;
@@ -23,10 +26,25 @@ export function RightRail({
   drop: { total: number; per: number; into: number; left: number };
   top: { p: ProfileLite; s: Score }[];
   games: { id: number; name: string; n: number }[];
+  picks?: Pick[];
 }) {
   return (
     <aside className="sticky top-20 hidden space-y-6 self-start lg:block">
       <PlayerCard profile={me} score={mine?.score ?? null} percentile={mine?.percentile ?? null} rank={rank} type={mine?.player_type ?? null} gg={drop.total} />
+
+      <NextGamePick picks={picks} compact />
+
+      <nav aria-label="Play together" className="grid grid-cols-2 gap-2">
+        {[
+          { href: "/match", t: "Match", d: "Rivals and teammates" },
+          { href: "/ask", t: "Ask", d: "Experts answer" },
+        ].map((l) => (
+          <Link key={l.href} href={l.href} data-spot className="glass press rounded-[22px] p-4 hover:bg-frost/5">
+            <span className="type-title block text-2xl">{l.t}</span>
+            <span className="block text-xs text-muted">{l.d}</span>
+          </Link>
+        ))}
+      </nav>
 
       <section data-spot className="glass rounded-[22px] p-5">
         <div className="flex items-baseline justify-between">

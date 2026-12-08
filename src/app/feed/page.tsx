@@ -10,6 +10,7 @@ import { getDropProgress, getScores, hydratePosts, PROFILE_LITE } from "@/lib/da
 import { needsOnboarding } from "@/lib/onboarding";
 import { onAirCutoff } from "@/lib/onair";
 import { getStoryTray } from "@/lib/stories";
+import { getNextPicks } from "@/lib/skill";
 import { Avatar } from "@/components/Avatar";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost, ProfileLite } from "@/lib/types";
@@ -49,6 +50,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   const { data: people } = await supabase.from("profiles").select(PROFILE_LITE).in("id", topIds);
   const pmap = new Map(((people ?? []) as ProfileLite[]).map((p) => [p.id, p]));
 
+  const picks = me ? await getNextPicks(supabase, me, 3) : [];
   const myScore = me ? scores.get(me) : undefined;
   const myRank = me ? ranked.findIndex(([id]) => id === me) + 1 || null : null;
   const counts = new Map<number, number>();
@@ -175,6 +177,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
           drop={drop}
           top={topIds.map((id) => ({ p: pmap.get(id)!, s: scores.get(id)! })).filter((x) => x.p)}
           games={hot}
+          picks={picks}
         />
       )}
     </div>
