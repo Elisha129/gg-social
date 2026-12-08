@@ -9,7 +9,7 @@ import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { PageTitle } from "@/components/PageTitle";
 import { RANK_HREF, Unranked } from "@/components/Unranked";
-import { getScores, PROFILE_LITE } from "@/lib/data";
+import { getProvisional, getScores, PROFILE_LITE } from "@/lib/data";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
 
@@ -30,6 +30,8 @@ export default async function MatchPage() {
     supabase.from("profiles").select("steam_id64").eq("id", me).maybeSingle(),
   ]);
   const ranked = myScores.has(me);
+  // A Provisional score (setup) is shown on the card but never used for matching.
+  const provisional = ranked ? undefined : await getProvisional(supabase, me);
   const steamLinked = Boolean(mine?.steam_id64);
   const rivals = (rivalsRes.data ?? []) as Rival[];
   const mates = (matesRes.data ?? []) as Mate[];
@@ -71,7 +73,19 @@ export default async function MatchPage() {
         Rivals play your game at your level. Teammates share your platform and games, and are strong where you are not. Built from GG scores, games and
         platforms.
       </p>
-      {!ranked && rivals.length > 0 && <Unranked variant="strip" mine steamLinked={steamLinked} className="mt-5" />}
+      {!ranked && !provisional && rivals.length > 0 && <Unranked variant="strip" mine steamLinked={steamLinked} className="mt-5" />}
+      {provisional && (
+        <p className="glass mt-5 rounded-[22px] px-5 py-4 text-sm text-frost/85">
+          Your <span className="num text-pink">{Math.round(provisional.score)}</span> is Provisional (beta), so these matches use your games only.{" "}
+          {steamLinked ? (
+            "Your measured score lands after your next Steam sync."
+          ) : (
+            <Link href="/settings#steam-h" className="font-bold text-cyan underline-offset-4 hover:underline">
+              Link Steam for rivals at your level
+            </Link>
+          )}
+        </p>
+      )}
 
       <Section
         title="Rivals"

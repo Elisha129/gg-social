@@ -4,7 +4,8 @@ import { RightRail } from "@/components/RightRail";
 import { StoriesRow } from "@/components/StoriesRow";
 import { Ticker } from "@/components/Ticker";
 import { Unranked } from "@/components/Unranked";
-import { COUNTER_FLOOR, getDropProgress, getScores, PROFILE_LITE } from "@/lib/data";
+import { COUNTER_FLOOR, getDropProgress, getScores, PROFILE_LITE, scoreOrProvisional } from "@/lib/data";
+import { getLoadout } from "@/lib/loadout";
 import { getNextPicks } from "@/lib/skill";
 import { getStoryTray } from "@/lib/stories";
 import { createClient } from "@/lib/supabase/server";
@@ -34,7 +35,8 @@ const getFeedStats = cache(async (me: string | null) => {
   const gname = new Map((games ?? []).map((g) => [g.id, g.name as string]));
   const hot = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => ({ id, n, name: gname.get(id) ?? "" }));
 
-  const myScore = me ? scores.get(me) : undefined;
+  // Measured score first, else the Provisional one from setup (never counted in rank or "Ranked players").
+  const myScore = me ? await scoreOrProvisional(supabase, scores, me) : undefined;
   const myRank = me ? ranked.findIndex(([id]) => id === me) + 1 || null : null;
   const top = topIds.map((id) => ({ p: pmap.get(id)!, s: scores.get(id)! })).filter((x) => x.p);
   // A true number only: players with a GG score (there is no presence data, so no "online" count).
@@ -49,7 +51,7 @@ export async function FeedTicker({ me, steamLinked }: { me: string | null; steam
       <div className="-mx-4 mb-6 sm:mx-0">
         <Ticker
           items={[
-            { k: "GG score", v: myScore ? String(Math.round(myScore.score)) : null, hot: true },
+            { k: myScore?.provisional ? "GG score · beta" : "GG score", v: myScore ? String(Math.round(myScore.score)) : null, hot: true },
             { k: "Rank", v: myRank ? `#${myRank}` : null },
             { k: "Top", v: myScore?.percentile != null ? `${(100 - myScore.percentile).toFixed(1)}%` : null },
             { k: "Next drop", v: `${drop.into}/${drop.per} gg` },
@@ -65,8 +67,9 @@ export async function FeedTicker({ me, steamLinked }: { me: string | null; steam
 }
 
 export async function FeedRail({ me, mine, steamLinked }: { me: string; mine: ProfileLite; steamLinked?: boolean }) {
-  const [{ drop, hot, myScore, myRank, top }, picks] = await Promise.all([getFeedStats(me), createClient().then((s) => getNextPicks(s, me, 3))]);
-  return <RightRail me={mine} mine={myScore} rank={myRank} steamLinked={steamLinked} drop={drop} top={top} games={hot} picks={picks} />;
+  const supabase = await createClient();
+  const [{ drop, hot, myScore, myRank, top }, picks, loadout] = await Promise.all([getFeedStats(me), getNextPicks(supabase, me, 3), getLoadout(supabase, me)]);
+  return <RightRail me={mine} mine={myScore} loadout={loadout} rank={myRank} steamLinked={steamLinked} drop={drop} top={top} games={hot} picks={picks} />;
 }
 
 export async function FeedStories({ me, mine }: { me: string | null; mine: ProfileLite | null }) {

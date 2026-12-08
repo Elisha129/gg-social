@@ -17,6 +17,7 @@ export function PlayerCard({
   loadout,
   mine = false,
   steamLinked,
+  provisional = false,
   className = "",
 }: {
   profile: ProfileLite;
@@ -30,6 +31,8 @@ export function PlayerCard({
   /** Your own card: an unranked score shows the "Link Steam to reveal" CTA. */
   mine?: boolean;
   steamLinked?: boolean;
+  /** The score is a self-placement from setup (0010), not a measured one. */
+  provisional?: boolean;
   className?: string;
 }) {
   const name = nameStyle(loadout?.name_color);
@@ -59,7 +62,10 @@ export function PlayerCard({
         <div className="mt-auto">
           <p className="font-mono text-[10px] tracking-[0.2em] text-frost/60">GG SCORE</p>
           {score != null ? (
-            <p className="num glow-pink text-[84px] leading-[0.9] tracking-tighter text-pink">{Math.round(score)}</p>
+            <>
+              <p className="num glow-pink text-[84px] leading-[0.9] tracking-tighter text-pink">{Math.round(score)}</p>
+              {provisional && <p className="mt-1 font-mono text-[10px] font-bold tracking-[0.2em] text-cyan uppercase">Provisional · beta</p>}
+            </>
           ) : (
             <Unranked variant="card" mine={mine} steamLinked={steamLinked} className="mt-2" />
           )}

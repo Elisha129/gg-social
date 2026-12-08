@@ -296,7 +296,7 @@ function HouseRules({ onDone }: { onDone: () => void }) {
           Three <span className="text-holo">rules.</span>
         </h1>
         <p className="mt-2 max-w-lg text-frost/75">That&apos;s all it takes to keep GG a good game for everyone.</p>
-        <ol className="no-scrollbar -mx-5 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0" aria-label="House rules">
+        <ol className="no-scrollbar -mx-5 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 focus-visible:outline-2 focus-visible:outline-cyan" aria-label="House rules" tabIndex={0}>
           {RULES.map((r, i) => (
             <li key={r.title} className="su-step glass w-[78%] shrink-0 snap-center rounded-[24px] p-6 sm:w-auto" style={{ animationDelay: `${i * 90}ms` }}>
               <span className="grid size-12 place-items-center rounded-full bg-cyan/10 ring-1 ring-cyan/40">
@@ -619,10 +619,10 @@ function Platforms({ all, picked, onToggle }: { all: Platform[]; picked: string[
           <li key={p.id}>
             <button type="button" aria-pressed={on} onClick={() => onToggle(p.id)} className="press group flex w-full flex-col items-center gap-2 text-center">
               <span
-                className={`cap-patch cap-metal grid size-[68px] place-items-center transition-[transform,opacity] duration-300 sm:size-[84px] ${on ? "-translate-y-1 rotate-[8deg]" : "opacity-55 group-hover:opacity-90"}`}
+                className={`cap-patch cap-metal grid size-[68px] place-items-center transition-[transform,opacity] duration-300 sm:size-[84px] ${on ? "-translate-y-1 rotate-[8deg]" : "opacity-75 group-hover:opacity-95"}`}
                 style={{ filter: on ? `drop-shadow(0 0 14px ${c}99)` : "drop-shadow(0 10px 14px rgb(8 7 15 / .7))" }}
               >
-                <span className="grid size-[76%] place-items-center rounded-full bg-void font-display text-xl font-black uppercase" style={{ color: c, boxShadow: `inset 0 0 0 2px ${on ? c : "transparent"}`, fontStretch: "75%" }}>
+                <span aria-hidden className="grid size-[76%] place-items-center rounded-full bg-void font-display text-xl font-black uppercase" style={{ color: c, boxShadow: `inset 0 0 0 2px ${on ? c : "transparent"}`, fontStretch: "75%" }}>
                   {p.name.replace(/[^A-Za-z ]/g, "").split(" ").map((w) => w[0]).join("").slice(0, 2)}
                 </span>
               </span>
@@ -662,7 +662,7 @@ function Games({ all, picked, main, onToggle, onMain }: { all: Game[]; picked: n
               >
                 <GameArt name={g.name} className="absolute inset-0 size-full" label={false} />
                 <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-void via-void/70 to-transparent p-2 pt-6 text-left text-[12px] leading-tight font-bold">{g.name}</span>
-                {isMain && <span className="su-pop absolute top-2 left-2 rounded-full bg-pink px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.15em] text-white uppercase">Main</span>}
+                {isMain && <span className="su-pop absolute top-2 left-2 rounded-full bg-pink px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.15em] text-void uppercase">Main</span>}
               </button>
               {on && !isMain && (
                 <button type="button" onClick={() => onMain(g.id)} className="press absolute top-2 right-2 rounded-full bg-void/80 px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.1em] text-frost uppercase ring-1 ring-frost/30 hover:ring-pink">
@@ -882,7 +882,7 @@ function Squad({ save, pending }: { save: (fn: () => Promise<{ ok: boolean; erro
                 <button
                   type="button"
                   aria-pressed={on}
-                  aria-label={`${on ? "Unfollow" : "Follow"} ${s.profile.display_name}`}
+                  aria-label={`Follow ${s.profile.display_name}`}
                   onClick={() => setPicked(toggle(picked, s.profile.id))}
                   className={`press h-9 shrink-0 rounded-full px-4 font-display text-xs font-black tracking-[0.12em] uppercase ${on ? "bg-frost/10 text-frost ring-1 ring-frost/25" : "bg-frost text-void"}`}
                 >
@@ -911,10 +911,12 @@ function Reveal({ draft, next, onFrame, platforms }: { draft: CardDraft; next: s
   useEffect(() => {
     if (ran.current) return;
     ran.current = true;
-    revealCard().then((d) => {
-      setDrop(d);
-      if (d) onFrame({ id: d.id, slot: "frame", name: d.name, rarity_id: d.rarity_id, asset: d.asset as Cosmetic["asset"] });
-    });
+    revealCard()
+      .then((d) => {
+        setDrop(d);
+        if (d) onFrame({ id: d.id, slot: "frame", name: d.name, rarity_id: d.rarity_id, asset: d.asset as Cosmetic["asset"] });
+      })
+      .catch(() => setDrop(null));
   }, [onFrame]);
 
   return (
@@ -950,7 +952,8 @@ function Reveal({ draft, next, onFrame, platforms }: { draft: CardDraft; next: s
             )}
           </div>
           <div className="flex flex-col gap-3 sm:flex-row-reverse">
-            <button type="button" onClick={() => window.location.assign(next)} className="btn-primary flex-1">
+            {/* Wait for reveal_card: it ends the setup gate, so entering earlier would bounce back to /setup. */}
+            <button type="button" onClick={() => window.location.assign(next)} disabled={drop === undefined} aria-busy={drop === undefined} className="btn-primary flex-1 disabled:opacity-60">
               Enter GG
             </button>
             <ShareCardButton draft={draft} />

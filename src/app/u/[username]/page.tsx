@@ -24,7 +24,7 @@ import { RankCta, Unranked } from "@/components/Unranked";
 import { NextGamePick } from "@/components/NextGamePick";
 import { SkillBreakdown } from "@/components/SkillBreakdown";
 import { getNextPicks, getOverallDetail, getPlayerGameScores } from "@/lib/skill";
-import { getDropProgress, getScores, hydratePosts } from "@/lib/data";
+import { getDropProgress, getScores, hydratePosts, scoreOrProvisional } from "@/lib/data";
 import { compact } from "@/lib/format";
 import { getLoadout } from "@/lib/loadout";
 import { unoptimized } from "@/lib/img";
@@ -93,7 +93,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const loadout = await loadoutP;
   const nameLook = nameStyle(loadout.name_color);
   const postViews = await hydratePosts(supabase, (posts.data ?? []) as FeedPost[], me);
-  const score = scores.get(profile.id);
+  const score = await scoreOrProvisional(supabase, scores, profile.id);
   const ranked = [...scores.entries()].sort((a, b) => b[1].score - a[1].score);
   const rank = ranked.findIndex(([id]) => id === profile.id) + 1 || null;
   const typeLabel = score?.player_type === "skilled" ? "Skilled" : score?.player_type === "persistent" ? "Persistent" : null;
@@ -213,6 +213,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                 {/* GG Pink: the hero number on this screen */}
                 {score ? <CountUp value={Math.round(score.score)} className="num glow-pink block text-7xl leading-none tracking-tighter text-pink" /> : <Unranked variant="ring" mine={isMe} steamLinked={steamLinked} />}
                 {score?.percentile != null && <p className="num mt-1 text-xs text-cyan">TOP {(100 - score.percentile).toFixed(1)}%</p>}
+                {score?.provisional && <p className="mt-1 font-mono text-[10px] font-bold tracking-[0.2em] text-cyan uppercase">Provisional · beta</p>}
               </ScoreRing>
               {typeLabel && (
                 <p className="-mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-[10px] font-bold tracking-[0.2em] text-cyan uppercase ring-1 ring-cyan/50">
@@ -225,6 +226,11 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                 <div className="-mt-2">
                   <RankCta steamLinked={steamLinked} />
                 </div>
+              )}
+              {score?.provisional && isMe && !steamLinked && (
+                <Link href="/settings#steam-h" className="text-xs font-bold text-cyan underline-offset-4 hover:underline">
+                  Link Steam for a measured score
+                </Link>
               )}
             </div>
             <div className="grid grid-cols-3 gap-3">
@@ -384,7 +390,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
 
         <div className="hidden pt-10 lg:block">
           <div className="sticky top-24">
-            <PlayerCard profile={profile} score={score?.score ?? null} percentile={score?.percentile ?? null} rank={rank} type={score?.player_type ?? null} gg={drop.total} loadout={loadout} mine={isMe} steamLinked={steamLinked} />
+            <PlayerCard profile={profile} score={score?.score ?? null} percentile={score?.percentile ?? null} rank={rank} type={score?.player_type ?? null} gg={drop.total} loadout={loadout} mine={isMe} steamLinked={steamLinked} provisional={score?.provisional} />
             <p className="mt-8 text-center font-mono text-[10px] tracking-[0.2em] text-muted uppercase">Move your cursor over the card</p>
           </div>
         </div>

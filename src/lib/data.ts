@@ -121,6 +121,25 @@ export async function getScores(supabase: SupabaseClient, ids?: string[]) {
   return map;
 }
 
+/**
+ * A player's best Provisional score (setup self-placement, migration 0010 provisional_card), used only when
+ * they have no measured score. Display only: never in ranks, percentiles or research. Signed-in viewers only.
+ */
+export async function getProvisional(supabase: SupabaseClient, profileId: string) {
+  const { data, error } = await supabase.rpc("provisional_card", { target: profileId });
+  const r = !error && Array.isArray(data) ? (data[0] as { score: number; player_type: "skilled" | "persistent" | null } | undefined) : undefined;
+  return r ? { score: Number(r.score), percentile: null, player_type: r.player_type ?? null, provisional: true as const } : undefined;
+}
+
+/** Measured score first, else the Provisional one (labelled "Provisional · beta" wherever it shows). */
+export async function scoreOrProvisional(
+  supabase: SupabaseClient,
+  scores: Map<string, { score: number; percentile: number | null; player_type: "skilled" | "persistent" | null }>,
+  profileId: string,
+): Promise<{ score: number; percentile: number | null; player_type: "skilled" | "persistent" | null; provisional?: boolean } | undefined> {
+  return scores.get(profileId) ?? (await getProvisional(supabase, profileId));
+}
+
 /** Live counters are shown only when they are true and at least this big (product proposal section 7). */
 export const COUNTER_FLOOR = 5;
 

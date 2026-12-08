@@ -16,7 +16,7 @@ import {
   type Loadout,
   type Slot,
 } from "@/lib/cosmetics";
-import { getDropProgress, getScores } from "@/lib/data";
+import { getDropProgress, getScores, scoreOrProvisional } from "@/lib/data";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
 import { DropReveal } from "./DropReveal";
@@ -57,7 +57,7 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
     if (c) loadout[c.slot] = c;
   }
   const unseen = ownedRows.filter((o) => !o.seen).map((o) => byId.get(o.cosmetic_id)).filter((c): c is Cosmetic => Boolean(c));
-  const score = scores.get(me);
+  const score = await scoreOrProvisional(supabase, scores, me);
   const ranked = [...scores.entries()].sort((a, b) => b[1].score - a[1].score);
   const rank = ranked.findIndex(([id]) => id === me) + 1 || null;
   const rarityRank = (c: Cosmetic) => RARITY_ORDER.indexOf(c.rarity_id);
@@ -231,6 +231,7 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
               loadout={loadout}
               mine
               steamLinked={Boolean(profile.steam_id64)}
+              provisional={score?.provisional}
             />
             <ul className="mt-8 space-y-1.5 text-sm">
               {SLOTS.map((s) => (

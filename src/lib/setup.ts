@@ -52,7 +52,7 @@ export type Playstyle = (typeof PLAYSTYLES)[number]["id"];
 /** Brand colour for platform caps (YOUR SETUP). */
 export const PLATFORM_COLOR: Record<string, string> = {
   steam: "#66C0F4",
-  playstation: "#2E6DF6",
+  playstation: "#6E9BFF", // lighter than the brand blue: 4.5:1 on Void for the cap letter
   xbox: "#3FD14B",
   nintendo: "#FF3B3B",
   epic: "#F4F2FF",

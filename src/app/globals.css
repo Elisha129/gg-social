@@ -92,11 +92,12 @@ body::after {
   @apply press inline-flex min-h-12 whitespace-nowrap cursor-pointer items-center justify-center gap-2 rounded-full px-6 font-display text-sm font-black tracking-[0.1em] uppercase transition-[transform,box-shadow,background-color] disabled:cursor-not-allowed disabled:opacity-50;
 }
 /* v4: the one loud button. Pink to violet, lit from below. */
+/* Primary = Frost (STANDARDS: "Primary buttons are Frost"). Void on Frost is 18:1; the old white-on-pink
+   gradient was 2.9-3.5:1 on 13 px text and failed WCAG 1.4.3 (P1 gates, 08/12/2026). */
 @utility btn-primary {
-  @apply btn text-white;
-  background: linear-gradient(135deg, #ff2e88, #b07bff);
-  box-shadow: 0 10px 30px -8px rgb(255 46 136 / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.25);
-  &:hover { box-shadow: 0 14px 40px -6px rgb(255 46 136 / 0.85), inset 0 1px 0 rgb(255 255 255 / 0.3); }
+  @apply btn bg-frost text-void;
+  box-shadow: 0 10px 30px -10px rgb(244 242 255 / 0.45), inset 0 -1px 0 rgb(8 7 15 / 0.12);
+  &:hover { background: #ffffff; box-shadow: 0 14px 40px -8px rgb(244 242 255 / 0.6), inset 0 -1px 0 rgb(8 7 15 / 0.12); }
 }
 @utility btn-ghost {
   @apply btn bg-frost/10 text-frost backdrop-blur-md hover:bg-frost/15;

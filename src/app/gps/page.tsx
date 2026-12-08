@@ -34,6 +34,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
 
   return (
     <div className="fixed inset-x-0 top-14 bottom-0 z-0 bg-void">
+      <h1 className="sr-only">GP&apos;s</h1>
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center gap-2 pt-3">
         {(["all", "following"] as const).map((t) => (
           <Link

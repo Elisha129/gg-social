@@ -12,6 +12,7 @@ import type { Game, Platform, Profile } from "@/lib/types";
 /** What the live card preview needs besides the fields being edited. */
 export type CardStats = {
   score: number | null;
+  provisional?: boolean;
   percentile: number | null;
   rank: number | null;
   type: "skilled" | "persistent" | null;
@@ -94,6 +95,7 @@ export function ProfileForm({
           <PlayerCard
             profile={live}
             score={card.score}
+            provisional={card.provisional}
             percentile={card.percentile}
             rank={card.rank}
             type={card.type}

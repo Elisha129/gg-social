@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageTitle } from "@/components/PageTitle";
-import { getDropProgress, getScores } from "@/lib/data";
+import { getDropProgress, getScores, scoreOrProvisional } from "@/lib/data";
 import { getLoadout } from "@/lib/loadout";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { Game, Platform, Profile } from "@/lib/types";
@@ -29,7 +29,7 @@ export default async function SettingsPage() {
     getDropProgress(supabase, me),
     getLoadout(supabase, me),
   ]);
-  const score = scores.get(me);
+  const score = await scoreOrProvisional(supabase, scores, me);
   const rank = [...scores.entries()].sort((a, b) => b[1].score - a[1].score).findIndex(([id]) => id === me) + 1 || null;
   if (!profile.data) redirect("/login");
   const { data: proReq } = await supabase
@@ -55,7 +55,7 @@ export default async function SettingsPage() {
         gpGames={(gpGames.data ?? []).map((g) => g.game_id as number)}
         usernameNextChange={(nextChange.data as { next: string } | null)?.next ?? null}
         tokenClaimed={(profile.data as { token_claimed_at?: string | null }).token_claimed_at != null}
-        card={{ score: score?.score ?? null, percentile: score?.percentile ?? null, rank, type: score?.player_type ?? null, gg: drop.total, loadout }}
+        card={{ score: score?.score ?? null, percentile: score?.percentile ?? null, rank, type: score?.player_type ?? null, gg: drop.total, loadout, provisional: score?.provisional }}
       >
         <SteamLink steamId={profile.data.steam_id64} syncedAt={(profile.data as { steam_synced_at?: string | null }).steam_synced_at ?? null} />
         <ProRequest isPro={profile.data.is_verified} last={(proReq ?? null) as ProRequestInfo} />

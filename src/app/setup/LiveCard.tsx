@@ -81,7 +81,7 @@ export function LiveCard({ d, className = "" }: { d: CardDraft; className?: stri
       <div className="flex aspect-[5/7] flex-col p-[6cqw]">
         <div className="flex items-center justify-between">
           <Logo className="h-[7cqw] w-auto" />
-          <span className="font-mono text-[3cqw] tracking-[0.2em] text-frost/70">PLAYER CARD · S1</span>
+          <span aria-hidden className="font-mono text-[max(3cqw,8px)] tracking-[0.2em] text-frost/70 @max-[13rem]:hidden">PLAYER CARD · S1</span>
         </div>
 
         <div className="mt-[6cqw] flex items-center gap-[4cqw]">
@@ -100,27 +100,27 @@ export function LiveCard({ d, className = "" }: { d: CardDraft; className?: stri
             <p className={`truncate font-display text-[9cqw] leading-[0.95] font-black uppercase ${d.typing ? "su-caret" : ""}`} style={{ fontStretch: "75%" }} dir="auto">
               {d.display || "Your name"}
             </p>
-            <p className={`mt-[1cqw] truncate font-mono text-[3.8cqw] ${d.tokenOk === false ? "text-pink" : d.tokenOk ? "text-cyan" : "text-frost/60"}`}>
+            <p className={`mt-[1cqw] truncate font-mono text-[max(3.8cqw,10px)] ${d.tokenOk === false ? "text-pink" : d.tokenOk ? "text-cyan" : "text-frost/60"}`}>
               @{d.token || "g_token"}
             </p>
           </div>
         </div>
 
         {d.main && (
-          <p className="su-step mt-[4cqw] inline-flex w-fit max-w-full items-center gap-[2cqw] rounded-full bg-void/50 px-[3cqw] py-[1.2cqw] font-mono text-[3cqw] font-bold tracking-[0.15em] uppercase ring-1 ring-frost/20">
+          <p className="su-step mt-[4cqw] inline-flex w-fit max-w-full items-center gap-[2cqw] rounded-full bg-void/50 px-[3cqw] py-[1.2cqw] font-mono text-[max(3cqw,8px)] font-bold tracking-[0.15em] uppercase ring-1 ring-frost/20">
             <span className="text-pink">Main</span>
             <span className="truncate text-frost">{d.main}</span>
           </p>
         )}
 
         <div className="mt-auto">
-          <p className="font-mono text-[3cqw] tracking-[0.2em] text-frost/60">GG SCORE</p>
+          <p className="font-mono text-[max(3cqw,8px)] tracking-[0.2em] text-frost/60">GG SCORE</p>
           {r.kind === "score" ? (
             <div className={r.provisional ? "rounded-[3cqw] border-2 border-dashed border-frost/30 px-[3cqw] pt-[1cqw] pb-[2cqw]" : ""}>
               <p className="num glow-pink text-[22cqw] leading-[0.9] tracking-tighter text-pink" aria-live="polite">
                 {Math.round(shown)}
               </p>
-              <p className="mt-[1.5cqw] flex flex-wrap items-center gap-[2cqw] font-mono text-[3.2cqw] font-bold tracking-[0.15em] uppercase">
+              <p className="mt-[1.5cqw] flex flex-wrap items-center gap-[2cqw] font-mono text-[max(3.2cqw,8px)] font-bold tracking-[0.15em] uppercase">
                 {r.provisional ? (
                   <span className="text-frost/80">Provisional · beta</span>
                 ) : (
@@ -131,7 +131,7 @@ export function LiveCard({ d, className = "" }: { d: CardDraft; className?: stri
             </div>
           ) : (
             <div className={`su-sealed relative mt-[1cqw] grid h-[24cqw] place-items-center overflow-hidden rounded-[3cqw] ${r.kind === "scanning" ? "su-scan" : ""}`}>
-              <p className="text-center font-mono text-[3.4cqw] font-bold tracking-[0.2em] text-frost/85 uppercase">
+              <p className="text-center font-mono text-[max(3.4cqw,9px)] font-bold tracking-[0.12em] text-frost/85 uppercase">
                 {r.kind === "scanning" ? "Scanning library…" : "Unranked · link to reveal"}
               </p>
             </div>

@@ -298,8 +298,9 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
 
   const { error } = await supabase.from("profiles").update(update).eq("id", me);
   if (error) {
-    if (error.code === "23505") return { error: "That G Token is taken." };
+    if (error.code === "23505") return { error: "That G TOKEN is taken." };
     if (error.hint === "username_cooldown") return { error: error.message };
+    if (error.hint?.startsWith("token_")) return { error: "That G TOKEN is not available. Try another." };
     return { error: "Could not save. Try again." };
   }
 

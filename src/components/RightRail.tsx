@@ -6,15 +6,17 @@ import { GameArt } from "./GameArt";
 import { DropTip } from "./Tips";
 import { NextGamePick } from "./NextGamePick";
 import type { Pick } from "@/lib/skill";
+import type { Loadout } from "@/lib/cosmetics";
 import { PlayerCard } from "./PlayerCard";
 import { VerifiedBadge } from "./VerifiedBadge";
 
-type Score = { score: number; percentile: number | null; player_type: "skilled" | "persistent" | null };
+type Score = { score: number; percentile: number | null; player_type: "skilled" | "persistent" | null; provisional?: boolean };
 
 /** Desktop rail: your holo player card, drop progress, top players, hot games. */
 export function RightRail({
   me,
   mine,
+  loadout,
   rank,
   steamLinked,
   drop,
@@ -24,6 +26,8 @@ export function RightRail({
 }: {
   me: ProfileLite;
   mine: Score | undefined;
+  /** Equipped cosmetics (e.g. the Welcome Cap from setup), so the rail card matches the profile card. */
+  loadout?: Loadout;
   rank: number | null;
   steamLinked?: boolean;
   drop: { total: number; per: number; into: number; left: number };
@@ -33,7 +37,7 @@ export function RightRail({
 }) {
   return (
     <aside className="sticky top-20 hidden space-y-6 self-start lg:block">
-      <PlayerCard profile={me} score={mine?.score ?? null} percentile={mine?.percentile ?? null} rank={rank} type={mine?.player_type ?? null} gg={drop.total} mine steamLinked={steamLinked} />
+      <PlayerCard profile={me} score={mine?.score ?? null} percentile={mine?.percentile ?? null} rank={rank} type={mine?.player_type ?? null} gg={drop.total} loadout={loadout} mine steamLinked={steamLinked} provisional={mine?.provisional} />
 
       <NextGamePick picks={picks} compact />
 
