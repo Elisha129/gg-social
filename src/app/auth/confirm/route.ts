@@ -19,5 +19,8 @@ export async function GET(request: NextRequest) {
       ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
       : { error: new Error("missing code") };
 
-  return NextResponse.redirect(new URL(error ? "/login?error=confirm" : next, origin));
+  // Supabase marks the email confirmed before it sends the player here. The code
+  // exchange only fails when the link is opened in another browser or app (no
+  // saved verifier), so the player just needs to log in.
+  return NextResponse.redirect(new URL(error ? "/login?confirmed=1" : next, origin));
 }

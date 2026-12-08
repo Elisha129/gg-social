@@ -96,3 +96,21 @@ body {
     transition: none !important;
   }
 }
+
+/* Bold condensed display type (Nike-style), used on the landing and auth pages. */
+@utility type-poster {
+  @apply font-display font-black uppercase;
+  font-stretch: 72%;
+  letter-spacing: -0.01em;
+  line-height: 0.84;
+}
+
+/* Underline field: no box, a line that lights up cyan on focus. */
+@utility field-line {
+  @apply min-h-12 w-full border-0 border-b border-line bg-transparent px-0 py-2.5 text-lg text-frost placeholder:text-muted/60 transition-colors;
+  &:focus {
+    outline: none;
+    border-color: var(--color-cyan);
+    box-shadow: 0 1px 0 0 var(--color-cyan);
+  }
+}
