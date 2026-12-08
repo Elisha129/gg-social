@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ProfileLite } from "@/lib/types";
 import { Avatar } from "./Avatar";
+import { LinkPending } from "./LinkPending";
 
 const ITEMS = [
   { href: "/feed", label: "Feed" },
@@ -83,6 +84,7 @@ export function Dock({ me }: { me: ProfileLite | null }) {
                   style={{ fontStretch: "80%" }}
                 >
                   {it.label}
+                  <LinkPending />
                   {active(it.href) && <span aria-hidden className="absolute -bottom-[7px] left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-full bg-cyan shadow-[0_0_12px_rgb(25_230_255/.9)]" />}
                 </Link>
               </li>
@@ -93,9 +95,10 @@ export function Dock({ me }: { me: ProfileLite | null }) {
               href={meHref}
               aria-label="Your profile"
               aria-current={active(meHref) ? "page" : undefined}
-              className="press grid size-12 place-items-center rounded-full"
+              className="press relative grid size-12 place-items-center rounded-full"
             >
               <Avatar profile={me} size="sm" ring={active(meHref) ? "story" : undefined} />
+              <LinkPending />
             </Link>
           </li>
         </ul>

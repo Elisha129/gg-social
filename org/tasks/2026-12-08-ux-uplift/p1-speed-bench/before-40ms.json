@@ -1,0 +1,107 @@
+{
+ "label": "before-40ms",
+ "hard": {
+  "desktop": {
+   "/feed": {
+    "ttfb": 352,
+    "fcp": 532,
+    "lcp": 532
+   },
+   "/u/nova_strike": {
+    "ttfb": 199,
+    "fcp": 408,
+    "lcp": 408
+   },
+   "/gps": {
+    "ttfb": 124,
+    "fcp": 484,
+    "lcp": 508
+   },
+   "/match": {
+    "ttfb": 113,
+    "fcp": 232,
+    "lcp": 232
+   },
+   "/search": {
+    "ttfb": 113,
+    "fcp": 272,
+    "lcp": 272
+   },
+   "/pings": {
+    "ttfb": 117,
+    "fcp": 244,
+    "lcp": 244
+   },
+   "/locker": {
+    "ttfb": 120,
+    "fcp": 344,
+    "lcp": 344
+   },
+   "/ask": {
+    "ttfb": 127,
+    "fcp": 296,
+    "lcp": 296
+   }
+  },
+  "iphone14": {
+   "/feed": {
+    "ttfb": 310,
+    "fcp": 412,
+    "lcp": 412
+   },
+   "/u/nova_strike": {
+    "ttfb": 183,
+    "fcp": 328,
+    "lcp": 328
+   },
+   "/gps": {
+    "ttfb": 114,
+    "fcp": 208,
+    "lcp": 224
+   },
+   "/match": {
+    "ttfb": 109,
+    "fcp": 200,
+    "lcp": 200
+   },
+   "/search": {
+    "ttfb": 117,
+    "fcp": 228,
+    "lcp": 228
+   },
+   "/pings": {
+    "ttfb": 117,
+    "fcp": 204,
+    "lcp": 204
+   },
+   "/locker": {
+    "ttfb": 118,
+    "fcp": 248,
+    "lcp": 248
+   },
+   "/ask": {
+    "ttfb": 122,
+    "fcp": 228,
+    "lcp": 228
+   }
+  }
+ },
+ "soft": {
+  "/gps": {
+   "feedback": 13,
+   "content": 151
+  },
+  "/search": {
+   "feedback": 19,
+   "content": 168
+  },
+  "/pings": {
+   "feedback": 17,
+   "content": 134
+  },
+  "/locker": {
+   "feedback": 16,
+   "content": 119
+  }
+ }
+}
