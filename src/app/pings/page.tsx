@@ -1,0 +1,170 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Avatar } from "@/components/Avatar";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { acceptAlly, declineAlly } from "@/app/actions";
+import { getDropProgress, getPings, PROFILE_LITE, splitPings, type Ping } from "@/lib/data";
+import type { ProfileLite } from "@/lib/types";
+import { ago } from "@/lib/format";
+import { createClient, getUserId } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Pings" };
+
+const VERB: Record<Ping["kind"], string> = { gg: "gave you gg", reply: "replied", follow: "followed you", ally: "is now your ally" };
+
+type Row = Ping & { others: Ping["who"][] };
+
+/** Folds every gg on the same post into one row: "Kite, Rhino +4 gave you gg". */
+function fold(items: Ping[]): Row[] {
+  const out: Row[] = [];
+  const byPost = new Map<number, Row>();
+  for (const p of items) {
+    if (p.kind === "gg" && p.postId != null) {
+      const row = byPost.get(p.postId);
+      if (row) {
+        row.others.push(p.who);
+        continue;
+      }
+      const fresh = { ...p, others: [] };
+      byPost.set(p.postId, fresh);
+      out.push(fresh);
+    } else out.push({ ...p, others: [] });
+  }
+  return out;
+}
+
+/** Pings: calm, dense rows. Drop progress pinned on top; today vs earlier. */
+export default async function PingsPage() {
+  const me = await getUserId();
+  if (!me) redirect("/login");
+  const supabase = await createClient();
+  const [pings, drop, { data: asks }] = await Promise.all([
+    getPings(supabase, me, 60),
+    getDropProgress(supabase, me),
+    supabase.from("allies").select("requester_id, created_at").eq("addressee_id", me).eq("status", "pending").order("created_at", { ascending: false }).limit(30),
+  ]);
+  const askIds = (asks ?? []).map((a) => a.requester_id as string);
+  const { data: askers } = askIds.length ? await supabase.from("profiles").select(PROFILE_LITE).in("id", askIds) : { data: [] };
+  const askerMap = new Map(((askers ?? []) as ProfileLite[]).map((p) => [p.id, p]));
+  const requests = (asks ?? []).map((a) => ({ at: a.created_at as string, who: askerMap.get(a.requester_id as string) })).filter((r) => r.who);
+  const { today, earlier } = splitPings(pings);
+  const groups = [
+    { title: "Today", items: fold(today) },
+    { title: "Earlier", items: fold(earlier) },
+  ].filter((g) => g.items.length);
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <p className="eyebrow">What happened while you played</p>
+      <h1 className="type-poster mt-2 text-8xl sm:text-[140px]">Pings<span className="text-holo">.</span></h1>
+
+      <section className="relative mt-6 overflow-hidden rounded-[28px] p-6 ring-1 ring-frost/15" style={{ background: "linear-gradient(135deg, rgb(255 46 136 / .22), rgb(139 61 255 / .22) 50%, rgb(25 230 255 / .14))" }}>
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-30 mix-blend-color-dodge [background:repeating-linear-gradient(115deg,rgb(255_255_255/.08)_0_1px,transparent_1px_6px)]" />
+        <div className="relative flex items-center gap-5">
+          <div className="relative grid size-24 shrink-0 place-items-center">
+            <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden>
+              <circle cx="50" cy="50" r="44" fill="none" stroke="rgb(8 7 15 / .5)" strokeWidth="7" />
+              <circle cx="50" cy="50" r="44" fill="none" stroke="#ff2e88" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${(drop.into / drop.per) * 276} 276`} style={{ filter: "drop-shadow(0 0 6px #ff2e88)" }} />
+            </svg>
+            <span className="cap-patch cap-metal grid size-14 place-items-center">
+              <span className="grid size-10 place-items-center rounded-full bg-void font-pixel text-lg text-cyan">?</span>
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="type-title text-3xl">Next drop</p>
+            <p className="mt-1 text-sm text-frost/80">{drop.left} more gg on your posts unlocks a random cosmetic. 1 in 100 is Legendary.</p>
+          </div>
+          {/* GG Pink: the one key number on this screen */}
+          <span className="num glow-pink hidden text-5xl text-pink sm:block">
+            {drop.into}
+            <span className="text-xl text-frost/60">/{drop.per}</span>
+          </span>
+        </div>
+      </section>
+
+      {requests.length > 0 && (
+        <section className="mt-8">
+          <h2 className="eyebrow mb-2 flex items-center gap-2 text-cyan">
+            Ally requests
+            <span className="num rounded-full bg-cyan/15 px-1.5 text-[11px] text-cyan ring-1 ring-cyan/40">{requests.length}</span>
+          </h2>
+          <ul className="space-y-2">
+            {requests.map((r) => (
+              <li key={r.who!.id} data-spot className="glass flex flex-wrap items-center gap-3 rounded-[20px] p-3.5 ring-1 ring-cyan/25">
+                <Link href={`/u/${r.who!.username}`} className="flex min-w-0 flex-1 items-center gap-3">
+                  <Avatar profile={r.who!} size="sm" />
+                  <span className="min-w-0 text-sm">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate font-bold" dir="auto">{r.who!.display_name}</span>
+                      {r.who!.is_verified && <VerifiedBadge />}
+                    </span>
+                    <span className="block text-muted">wants to be your ally · {ago(r.at)}</span>
+                  </span>
+                </Link>
+                <span className="flex gap-2">
+                  <form action={acceptAlly}>
+                    <input type="hidden" name="from" value={r.who!.id} />
+                    <button className="press rounded-full bg-cyan/15 px-4 py-2 font-display text-[11px] font-black tracking-[0.1em] text-cyan uppercase ring-1 ring-inset ring-cyan/50 hover:bg-cyan/25">Accept</button>
+                  </form>
+                  <form action={declineAlly}>
+                    <input type="hidden" name="from" value={r.who!.id} />
+                    <button className="press rounded-full px-4 py-2 font-display text-[11px] font-black tracking-[0.1em] text-muted uppercase hover:text-frost">Decline</button>
+                  </form>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {groups.length === 0 && requests.length === 0 ? (
+        <div className="py-16 text-center">
+          <p className="type-title text-4xl">No pings yet.</p>
+          <p className="mt-2 text-muted">Post something. The gg will come.</p>
+        </div>
+      ) : (
+        groups.map((g) => (
+          <section key={g.title} className="mt-8">
+            <h2 className="eyebrow mb-2">{g.title}</h2>
+            <ul className="space-y-2">
+              {g.items.map((p, i) => (
+                <li key={i} className="reveal" style={{ ["--i" as string]: i }}>
+                  <Link href={p.postId ? `/post/${p.postId}` : p.who ? `/u/${p.who.username}` : "#"} data-spot className="glass flex items-start gap-3 rounded-[20px] p-3.5 hover:bg-frost/5">
+                    <span className="relative shrink-0">
+                      <Avatar profile={p.who} size="sm" />
+                      {p.others[0] !== undefined && (
+                        <span className="absolute -right-2 -bottom-1 rounded-full border-2 border-void">
+                          <Avatar profile={p.others[0]} size="xs" />
+                        </span>
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-sm">
+                        <span className="truncate font-bold" dir="auto">{p.who?.display_name ?? "Player"}</span>
+                        {p.who?.is_verified && <VerifiedBadge />}
+                        {p.others.length > 0 && <span className="num shrink-0 text-xs text-frost">+{p.others.length}</span>}
+                        <span className="shrink-0 text-muted">{VERB[p.kind]}</span>
+                      </span>
+                      {p.text && (
+                        <span className="mt-0.5 block truncate text-sm text-muted" dir="auto">
+                          {p.kind === "reply" ? p.text : `“${p.text}”`}
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {p.kind === "gg" && <span className="grid h-6 place-items-center rounded-full px-2 font-display text-[11px] font-black text-white shadow-[0_0_12px_rgb(255_46_136/.5)] [background:linear-gradient(135deg,#ff2e88,#b07bff)]">gg</span>}
+                      {p.kind === "ally" && <span className="grid h-6 place-items-center rounded-full bg-cyan/15 px-2 font-mono text-[10px] font-bold text-cyan ring-1 ring-cyan/40">ALLY</span>}
+                      {p.kind === "follow" && <span className="grid h-6 place-items-center rounded-full bg-cyan/15 px-2 font-mono text-[10px] font-bold text-cyan ring-1 ring-cyan/40">NEW</span>}
+                      <span className="font-mono text-xs text-muted">{ago(p.at)}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+    </div>
+  );
+}

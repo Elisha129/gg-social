@@ -11,6 +11,9 @@ export type Profile = {
   gp_feed_mode: "my_games" | "picked" | "all";
   status: "active" | "suspended" | "banned";
   status_reason: string | null;
+  on_air_url?: string | null;
+  on_air_title?: string | null;
+  on_air_since?: string | null;
   created_at: string;
 };
 
@@ -32,6 +35,7 @@ export type FeedPost = {
   expires_at: string | null;
   status: "visible" | "hidden" | "removed";
   view_count: number;
+  duration_s: number | null;
   game_id: number | null;
   created_at: string;
   like_count: number;

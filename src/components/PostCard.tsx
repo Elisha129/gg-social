@@ -1,61 +1,79 @@
 import Link from "next/link";
 import { deletePost } from "@/app/actions";
-import { timeAgo, num } from "@/lib/format";
+import { ago, compact } from "@/lib/format";
+import { hueOf } from "@/lib/art";
 import type { PostView } from "@/lib/types";
 import { Avatar } from "./Avatar";
+import { GameArt } from "./GameArt";
 import { LikeButton } from "./LikeButton";
 import { VerifiedBadge } from "./VerifiedBadge";
 
-export function PostCard({ post, myId, linkToPost = true }: { post: PostView; myId: string | null; linkToPost?: boolean }) {
+/** Feed card: glass with a pointer spotlight; the tagged game lends its colour and cover art. */
+export function PostCard({ post, myId, linkToPost = true, index = 0 }: { post: PostView; myId: string | null; linkToPost?: boolean; index?: number }) {
   const a = post.author;
+  const href = a ? `/u/${a.username}` : "#";
+  const hue = post.game ? hueOf(post.game.name) : 276;
   return (
-    <article className="panel flex gap-3">
-      <Link href={a ? `/u/${a.username}` : "#"} className="shrink-0">
-        <Avatar profile={a} />
-      </Link>
-      <div className="min-w-0 flex-1 space-y-2">
-        <header className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <Link href={a ? `/u/${a.username}` : "#"} className="font-bold hover:underline">
-            {a?.display_name ?? "Player"}
-          </Link>
-          {a?.is_verified && <VerifiedBadge />}
-          {a && (
-            <span className="font-mono text-xs text-muted">
-              @{a.username}
-            </span>
-          )}
-          <span className="text-xs text-muted">· {timeAgo(post.created_at)}</span>
-          {post.game && <span className="chip cut-sm ms-auto text-xs text-cyan">{post.game.name}</span>}
-        </header>
-        {post.status !== "visible" && (
-          <p className="cap text-cyan">Hidden by moderation · only you can see this</p>
-        )}
-        <p className="whitespace-pre-wrap break-words leading-relaxed" dir="auto">
-          {post.body}
-        </p>
-        <footer className="flex items-center gap-2 pt-1">
-          <LikeButton postId={post.id} liked={post.liked_by_me} count={post.like_count} />
-          {linkToPost ? (
-            <Link
-              href={`/post/${post.id}`}
-              className="cut-sm inline-flex min-h-9 items-center gap-2 bg-surface px-3 text-sm text-muted hover:text-frost"
-              style={{ boxShadow: "inset 0 0 0 1px var(--color-line)" }}
-            >
-              Comments <span className="num">{num(post.comment_count)}</span>
+    <article data-spot className="glass reveal overflow-hidden rounded-[22px]" style={{ ["--i" as string]: index }}>
+      {/* game colour wash along the top edge */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-24 opacity-60" style={{ background: `radial-gradient(60% 100% at 15% 0%, hsl(${hue} 90% 60% / .22), transparent 70%)` }} />
+      <div className="relative flex gap-3.5 p-4 sm:p-5">
+        <Link href={href} className="shrink-0" aria-label={a ? `${a.display_name} profile` : "Player"}>
+          <Avatar profile={a} />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <header className="flex min-w-0 items-center gap-2">
+            <Link href={href} className="truncate font-display text-[15px] font-extrabold hover:underline" dir="auto">
+              {a?.display_name ?? "Player"}
             </Link>
-          ) : (
-            <span className="text-sm text-muted">
-              Comments <span className="num">{num(post.comment_count)}</span>
+            {a?.is_verified && <VerifiedBadge />}
+            <span className="truncate font-mono text-xs text-muted">@{a?.username ?? "player"}</span>
+            <span className="ms-auto shrink-0 font-mono text-xs text-muted" title={new Date(post.created_at).toLocaleString("en")}>
+              {ago(post.created_at)}
             </span>
+          </header>
+          {post.status !== "visible" && <p className="eyebrow mt-2 text-cyan">Hidden by moderation · only you can see this</p>}
+          <p className="mt-2 text-[15.5px] leading-relaxed break-words whitespace-pre-wrap text-frost/95" dir="auto">
+            {post.body}
+          </p>
+
+          {post.game && (
+            <Link
+              href={`/search?game=${post.game.id}`}
+              className="group/game mt-3 flex items-center gap-3 rounded-2xl bg-void/40 p-1.5 pr-4 transition-colors hover:bg-void/70"
+              style={{ boxShadow: `inset 0 0 0 1px hsl(${hue} 80% 70% / .18)` }}
+            >
+              <GameArt name={post.game.name} className="size-11 shrink-0 rounded-xl" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-mono text-[10px] tracking-[0.18em] text-muted uppercase">Playing</span>
+                <span className="block truncate font-display text-sm font-extrabold tracking-wide uppercase">{post.game.name}</span>
+              </span>
+              <span className="font-mono text-xs text-muted transition-transform group-hover/game:translate-x-0.5">→</span>
+            </Link>
           )}
-          {myId === post.author_id && (
-            <form action={deletePost.bind(null, post.id)} className="ms-auto">
-              <button type="submit" className="text-sm text-muted hover:text-frost">
-                Delete
-              </button>
-            </form>
-          )}
-        </footer>
+
+          <footer className="mt-3 -ml-1 flex items-center gap-1">
+            <LikeButton postId={post.id} liked={post.liked_by_me} count={post.like_count} />
+            {linkToPost ? (
+              <Link href={`/post/${post.id}`} className="press inline-flex h-9 items-center gap-2 rounded-full px-3 text-[13px] text-muted hover:bg-raised hover:text-frost">
+                <span className="font-display font-extrabold tracking-wide uppercase">Reply</span>
+                <span className="num">{compact(post.comment_count)}</span>
+              </Link>
+            ) : (
+              <span className="inline-flex h-9 items-center gap-2 px-3 text-[13px] text-muted">
+                <span className="font-display font-extrabold tracking-wide uppercase">Replies</span>
+                <span className="num">{compact(post.comment_count)}</span>
+              </span>
+            )}
+            {myId === post.author_id && (
+              <form action={deletePost.bind(null, post.id)} className="ms-auto">
+                <button type="submit" className="h-9 px-2 font-mono text-[11px] tracking-wider text-muted uppercase hover:text-frost">
+                  Delete
+                </button>
+              </form>
+            )}
+          </footer>
+        </div>
       </div>
     </article>
   );
