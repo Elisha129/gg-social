@@ -7,6 +7,7 @@ import { Badge, BackgroundLayer, EffectLayer, Frame, nameStyle } from "@/compone
 import { CountUp } from "@/components/CountUp";
 import { AllyButton } from "@/components/AllyButton";
 import { FollowButton } from "@/components/FollowButton";
+import { ReportButton } from "@/components/ReportButton";
 import { OnAirPlayer } from "@/components/OnAir";
 import { GameArt } from "@/components/GameArt";
 import { PlayerCard } from "@/components/PlayerCard";
@@ -94,6 +95,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
     <div className="flex gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
       <FollowButton targetId={profile.id} following={Boolean(iFollow.data)} followsMe={Boolean(followsMe.data)} />
       <AllyButton targetId={profile.id} state={allyState} />
+      <ReportButton type="profile" id={profile.id} variant="pill" />
     </div>
   ) : null;
 

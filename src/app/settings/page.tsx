@@ -4,6 +4,7 @@ import { needsOnboarding } from "@/lib/onboarding";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { Game, Platform, Profile } from "@/lib/types";
 import { ProfileForm } from "./ProfileForm";
+import { ProRequest, type ProRequestInfo } from "./ProRequest";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -25,6 +26,13 @@ export default async function SettingsPage() {
     supabase.from("profiles").select("next:username_next_change").eq("id", me).single(),
   ]);
   if (!profile.data) redirect("/login");
+  const { data: proReq } = await supabase
+    .from("verification_requests")
+    .select("status, created_at, decided_at")
+    .eq("profile_id", me)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -39,6 +47,7 @@ export default async function SettingsPage() {
         gpGames={(gpGames.data ?? []).map((g) => g.game_id as number)}
         usernameNextChange={(nextChange.data as { next: string } | null)?.next ?? null}
       />
+      <ProRequest isPro={profile.data.is_verified} last={(proReq ?? null) as ProRequestInfo} />
     </div>
   );
 }

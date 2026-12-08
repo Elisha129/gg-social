@@ -6,6 +6,7 @@ import type { PostView } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { GameArt } from "./GameArt";
 import { LikeButton } from "./LikeButton";
+import { ReportButton } from "./ReportButton";
 import { VerifiedBadge } from "./VerifiedBadge";
 
 /** Feed card: glass with a pointer spotlight; the tagged game lends its colour and cover art. */
@@ -75,6 +76,11 @@ export function PostCard({ post, myId, linkToPost = true, index = 0 }: { post: P
                   Delete
                 </button>
               </form>
+            )}
+            {myId && myId !== post.author_id && (
+              <span className="ms-auto">
+                <ReportButton type={post.kind} id={post.id} />
+              </span>
             )}
           </footer>
         </div>

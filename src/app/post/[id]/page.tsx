@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { deleteComment } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { PostCard } from "@/components/PostCard";
+import { ReportButton } from "@/components/ReportButton";
 import { hydratePosts, PROFILE_LITE } from "@/lib/data";
 import { timeAgo } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -52,6 +53,11 @@ export default async function PostPage({ params }: PageProps<"/post/[id]">) {
                   <form action={deleteComment.bind(null, c.id, id)} className="ms-auto">
                     <button className="text-xs text-muted hover:text-frost">Delete</button>
                   </form>
+                )}
+                {me && me !== c.author_id && (
+                  <span className="ms-auto -my-2">
+                    <ReportButton type="comment" id={c.id} />
+                  </span>
                 )}
               </div>
               <p className="whitespace-pre-wrap break-words" dir="auto">
