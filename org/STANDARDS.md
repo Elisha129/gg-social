@@ -8,11 +8,14 @@
 ## Brand (Brand Book 3.0)
 - Colours: Void `#08070F` with a transparent purple `#8B3DFF` grid, Surface `#1A1530`, Line `#2C2550`,
   Frost `#F4F2FF`, Muted `#A7A1C7`, Laser Cyan `#19E6FF` for data.
-- GG Pink `#FF2E88` only in the logo and one key number per screen. No glow, no gradients. Primary buttons are Frost.
+- **Inside the app** the founders allowed going beyond the brand book (07/12/2026): glow, gradients, more pink and motion are OK
+  (current look: v4 "Arena Premium", aurora and grid background, glass, holo player card, score ring). Primary buttons are Frost.
+- In brand material outside the app (decks, poster, marketing) GG Pink `#FF2E88` stays for the logo and one key number, no glow, no gradients.
 - Fonts: Saira (Latin, headings 900 condensed uppercase), Rubik (Hebrew), JetBrains Mono (numbers), Pixelify Sans (accents).
 - Shapes: 45 degree cut corners, chat bubble with a 45 degree tail. Stories and avatars are circles.
 - **GG** is always the logo, never typed in a font. Lowercase "gg" as a word (the like) is fine.
-- Direction: premium minimal, bold, competitive, young. Not "arena HUD", not childish.
+- Direction: premium, bold, competitive, young. Not "arena HUD" (XP bars, skewed chips), not childish.
+- Names already chosen: ON AIR (live), ALLY (connection request), /control (hidden admin route, 404 for non-admins).
 
 ## Product vocabulary
 GP's (gameplay clips up to 60 s), POST's, stories (final name pending), gg (like), G TOKEN (username),
