@@ -127,3 +127,22 @@ export function splitPings(pings: Ping[]) {
   const today = pings.filter((p) => new Date(p.at).getTime() > dayAgo);
   return { today, earlier: pings.slice(today.length) };
 }
+
+/**
+ * Header badge: how many pings arrived in the last 24 hours (same rule as splitPings().today).
+ * Four head-only count queries in one parallel round trip, instead of getPings()
+ * (2 sequential rounds, up to 6 queries and 200 post rows) on every page render.
+ * Capped like the old list (it used getPings(…, 30)).
+ */
+export async function countPingsToday(supabase: SupabaseClient, me: string, cap = 30): Promise<number> {
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const head = { count: "exact" as const, head: true };
+  const [likes, replies, follows, allies] = await Promise.all([
+    supabase.from("post_likes").select("post_id, posts!inner(author_id)", head).eq("posts.author_id", me).neq("profile_id", me).gt("created_at", since),
+    supabase.from("comments").select("post_id, posts!inner(author_id)", head).eq("posts.author_id", me).neq("author_id", me).gt("created_at", since),
+    supabase.from("follows").select("follower_id", head).eq("following_id", me).gt("created_at", since),
+    supabase.from("allies").select("addressee_id", head).eq("requester_id", me).eq("status", "accepted").gt("accepted_at", since),
+  ]);
+  const total = [likes, replies, follows, allies].reduce((n, r) => n + (r.error ? 0 : (r.count ?? 0)), 0);
+  return Math.min(total, cap);
+}

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { Avatar } from "@/components/Avatar";
 import { GameArt } from "@/components/GameArt";
 import { GpPlayer } from "@/components/GpPlayer";
@@ -8,6 +10,7 @@ import { ReportButton } from "@/components/ReportButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { hydratePosts } from "@/lib/data";
 import { compact } from "@/lib/format";
+import { unoptimized } from "@/lib/img";
 import { clock } from "@/lib/media";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost } from "@/lib/types";
@@ -35,6 +38,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
           <Link
             key={t}
             href={t === "all" ? "/gps" : "/gps?tab=following"}
+            transitionTypes={["tab"]}
             aria-current={tab === t ? "page" : undefined}
             className={`pointer-events-auto rounded-full px-4 py-1.5 font-display text-sm font-black tracking-[0.1em] uppercase backdrop-blur-md ${
               tab === t ? "bg-frost text-void" : "bg-void/40 text-frost/75 hover:text-frost"
@@ -45,82 +49,86 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
         ))}
       </div>
 
-      {gps.length === 0 ? (
-        <div className="grid h-full place-items-center px-6 text-center">
-          <div>
-            <p className="type-title text-5xl">No GP&apos;s yet.</p>
-            <p className="mt-2 text-muted">Clips from the games you play land here.</p>
-          </div>
-        </div>
-      ) : (
-        <div className="no-scrollbar h-full snap-y snap-mandatory overflow-y-auto">
-          {gps.map((g) => {
-            const a = g.author;
-            return (
-              <section key={g.id} className="relative flex h-full snap-start snap-always justify-center overflow-hidden" aria-label={`GP by ${a?.display_name ?? "player"}`}>
-                {g.thumbnail_url && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={g.thumbnail_url} alt="" aria-hidden className="absolute inset-0 hidden size-full scale-125 object-cover opacity-50 blur-3xl saturate-150 sm:block" />
-                )}
-                <div aria-hidden className="absolute inset-0 hidden bg-[radial-gradient(ellipse_at_center,transparent_30%,#08070f_85%)] sm:block" />
-                <div className="relative h-full w-full overflow-hidden sm:mt-14 sm:mb-[100px] sm:h-[calc(100%-156px)] sm:w-auto sm:aspect-[9/16] sm:rounded-[32px] sm:shadow-[0_40px_120px_-20px_rgb(0_0_0/.9),0_0_0_1px_rgb(244_242_255/.12)]">
-                  <GpPlayer src={g.media_type === "video" ? g.media_url : null} poster={g.thumbnail_url ?? (g.media_type === "image" ? g.media_url : null)} label={g.body} />
-                  <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-void/70 to-transparent" />
-                  <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-void via-void/60 to-transparent" />
+      <ViewTransition key={tab} name="gps-content" enter={{ tab: "tab-swap", default: "none" }} exit={{ tab: "tab-swap", default: "none" }} share={{ tab: "tab-swap", default: "none" }} default="none">
+        <div className="h-full">
+          {gps.length === 0 ? (
+            <div className="grid h-full place-items-center px-6 text-center">
+              <div>
+                <p className="type-title text-5xl">No GP&apos;s yet.</p>
+                <p className="mt-2 text-muted">Clips from the games you play land here.</p>
+              </div>
+            </div>
+          ) : (
+            <div className="no-scrollbar h-full snap-y snap-mandatory overflow-y-auto">
+              {gps.map((g, i) => {
+                const a = g.author;
+                return (
+                  <section key={g.id} className="relative flex h-full snap-start snap-always justify-center overflow-hidden" aria-label={`GP by ${a?.display_name ?? "player"}`}>
+                    {g.thumbnail_url && (
+                      // Blurred backdrop: a tiny file is enough.
+                      <Image src={g.thumbnail_url} alt="" aria-hidden fill sizes="64px" unoptimized={unoptimized(g.thumbnail_url)} className="hidden scale-125 object-cover opacity-50 blur-3xl saturate-150 sm:block" />
+                    )}
+                    <div aria-hidden className="absolute inset-0 hidden bg-[radial-gradient(ellipse_at_center,transparent_30%,#08070f_85%)] sm:block" />
+                    <div className="relative h-full w-full overflow-hidden sm:mt-14 sm:mb-[100px] sm:h-[calc(100%-156px)] sm:w-auto sm:aspect-[9/16] sm:rounded-[32px] sm:shadow-[0_40px_120px_-20px_rgb(0_0_0/.9),0_0_0_1px_rgb(244_242_255/.12)]">
+                      <GpPlayer first={i === 0} src={g.media_type === "video" ? g.media_url : null} poster={g.thumbnail_url ?? (g.media_type === "image" ? g.media_url : null)} label={g.body} />
+                      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-void/70 to-transparent" />
+                      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-void via-void/60 to-transparent" />
 
-                  <div className="absolute right-3 bottom-28 z-10 flex flex-col items-center gap-5 sm:bottom-8">
-                    <Link href={a ? `/u/${a.username}` : "#"} aria-label="Author profile" className="press">
-                      <Avatar profile={a} size="md" ring="story" />
-                    </Link>
-                    <LikeButton postId={g.id} liked={g.liked_by_me} count={g.like_count} variant="rail" />
-                    <Link href={`/post/${g.id}`} className="press flex flex-col items-center gap-1">
-                      <span className="grid size-[52px] place-items-center rounded-full bg-void/45 backdrop-blur-md" style={{ boxShadow: "inset 0 0 0 1px rgb(244 242 255 / .22)" }}>
-                        <svg viewBox="0 0 24 24" className="size-5 text-frost" aria-hidden>
-                          <path d="M4 4h16v11H11l-5 5v-5H4z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="miter" />
-                        </svg>
-                      </span>
-                      <span className="num text-xs text-frost">{compact(g.comment_count)}</span>
-                      <span className="sr-only">replies</span>
-                    </Link>
-                    <span className="flex flex-col items-center gap-1">
-                      <span className="grid size-[52px] place-items-center rounded-full bg-void/45 backdrop-blur-md" style={{ boxShadow: "inset 0 0 0 1px rgb(244 242 255 / .22)" }}>
-                        <svg viewBox="0 0 24 24" className="size-5 text-frost" aria-hidden>
-                          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" strokeWidth="2" />
-                          <circle cx="12" cy="12" r="3" fill="currentColor" />
-                        </svg>
-                      </span>
-                      <span className="num text-xs text-frost">{compact(g.view_count)}</span>
-                      <span className="sr-only">views</span>
-                    </span>
-                    {me && me !== g.author_id && <ReportButton type="gp" id={g.id} variant="rail" />}
-                  </div>
-
-                  <div className="absolute right-20 bottom-28 left-4 z-10 space-y-2 [text-shadow:0_1px_3px_rgb(8_7_15/.95)] sm:bottom-8">
-                    <Link href={a ? `/u/${a.username}` : "#"} className="flex items-center gap-2">
-                      <span className="truncate font-display text-xl font-black tracking-wide uppercase" dir="auto">
-                        {a?.display_name ?? "Player"}
-                      </span>
-                      {a?.is_verified && <VerifiedBadge />}
-                    </Link>
-                    <p className="line-clamp-2 text-[16px] leading-snug text-frost/95" dir="auto">
-                      {g.body}
-                    </p>
-                    <div className="flex items-center gap-3">
-                      {g.game && (
-                        <Link href={`/search?game=${g.game.id}`} className="flex items-center gap-2 rounded-full bg-void/50 py-1 pr-3 pl-1 backdrop-blur-md ring-1 ring-frost/15">
-                          <GameArt name={g.game.name} label={false} className="size-6 rounded-full" />
-                          <span className="font-mono text-[11px] font-bold tracking-wider uppercase">{g.game.name}</span>
+                      <div className="absolute right-3 bottom-28 z-10 flex flex-col items-center gap-5 sm:bottom-8">
+                        <Link href={a ? `/u/${a.username}` : "#"} aria-label="Author profile" className="press">
+                          <Avatar profile={a} size="md" ring="story" />
                         </Link>
-                      )}
-                      {g.duration_s && <span className="num text-[11px] text-frost/70">{clock(Number(g.duration_s))}</span>}
+                        <LikeButton postId={g.id} liked={g.liked_by_me} count={g.like_count} variant="rail" />
+                        <Link href={`/post/${g.id}`} className="press flex flex-col items-center gap-1">
+                          <span className="grid size-[52px] place-items-center rounded-full bg-void/45 backdrop-blur-md" style={{ boxShadow: "inset 0 0 0 1px rgb(244 242 255 / .22)" }}>
+                            <svg viewBox="0 0 24 24" className="size-5 text-frost" aria-hidden>
+                              <path d="M4 4h16v11H11l-5 5v-5H4z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="miter" />
+                            </svg>
+                          </span>
+                          <span className="num text-xs text-frost">{compact(g.comment_count)}</span>
+                          <span className="sr-only">replies</span>
+                        </Link>
+                        <span className="flex flex-col items-center gap-1">
+                          <span className="grid size-[52px] place-items-center rounded-full bg-void/45 backdrop-blur-md" style={{ boxShadow: "inset 0 0 0 1px rgb(244 242 255 / .22)" }}>
+                            <svg viewBox="0 0 24 24" className="size-5 text-frost" aria-hidden>
+                              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" strokeWidth="2" />
+                              <circle cx="12" cy="12" r="3" fill="currentColor" />
+                            </svg>
+                          </span>
+                          <span className="num text-xs text-frost">{compact(g.view_count)}</span>
+                          <span className="sr-only">views</span>
+                        </span>
+                        {me && me !== g.author_id && <ReportButton type="gp" id={g.id} variant="rail" />}
+                      </div>
+
+                      <div className="absolute right-20 bottom-28 left-4 z-10 space-y-2 [text-shadow:0_1px_3px_rgb(8_7_15/.95)] sm:bottom-8">
+                        <Link href={a ? `/u/${a.username}` : "#"} className="flex items-center gap-2">
+                          <span className="truncate font-display text-xl font-black tracking-wide uppercase" dir="auto">
+                            {a?.display_name ?? "Player"}
+                          </span>
+                          {a?.is_verified && <VerifiedBadge />}
+                        </Link>
+                        <p className="line-clamp-2 text-[16px] leading-snug text-frost/95" dir="auto">
+                          {g.body}
+                        </p>
+                        <div className="flex items-center gap-3">
+                          {g.game && (
+                            <Link href={`/search?game=${g.game.id}`} className="flex items-center gap-2 rounded-full bg-void/50 py-1 pr-3 pl-1 backdrop-blur-md ring-1 ring-frost/15">
+                              <GameArt name={g.game.name} label={false} className="size-6 rounded-full" />
+                              <span className="font-mono text-[11px] font-bold tracking-wider uppercase">{g.game.name}</span>
+                            </Link>
+                          )}
+                          {g.duration_s && <span className="num text-[11px] text-frost/70">{clock(Number(g.duration_s))}</span>}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </section>
-            );
-          })}
+                  </section>
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
+      </ViewTransition>
     </div>
   );
 }

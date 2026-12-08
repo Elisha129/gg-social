@@ -1,0 +1,191 @@
+/* ===========================================================================
+   Speed squad (P1): skeletons, pending links, confirmations, view transitions.
+   Timing tokens (motion-designer): fast exits, gentle enters, never bouncy.
+   Everything here is off under prefers-reduced-motion (see the end of the file
+   and the global rule in globals.css).
+   =========================================================================== */
+
+:root {
+  --dur-tap: 120ms;
+  --dur-confirm: 360ms;
+  --dur-exit: 150ms;
+  --dur-enter: 220ms;
+  --dur-morph: 300ms;
+}
+
+/* --- Skeletons ------------------------------------------------------------ */
+
+/* A placeholder block: Surface tint with a slow violet-to-cyan sheen. */
+.sk {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: rgb(44 37 80 / 0.45);
+}
+.sk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 20%, rgb(176 123 255 / 0.14) 45%, rgb(25 230 255 / 0.1) 55%, transparent 80%);
+  animation: sk-sweep 1.6s var(--ease-std) infinite;
+}
+.sk-round { border-radius: 9999px; }
+/* Text already known (page titles) fades in place instead of shimmering. */
+.sk-text { color: rgb(244 242 255 / 0.9); }
+
+@keyframes sk-sweep {
+  to { transform: translateX(100%); }
+}
+
+/* No fade-in on the page skeleton: painted at full opacity its real headline becomes the
+   LCP element at once. (React keeps a fallback up for ~300 ms anyway, so no flash.) */
+
+/* --- Pending links (useLinkStatus) ----------------------------------------- */
+
+/* Fixed-size, always rendered: no layout shift. Lights up after 100 ms. */
+.link-pending {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(100deg, transparent 15%, rgb(176 123 255 / 0.28) 45%, rgb(25 230 255 / 0.22) 55%, transparent 85%);
+  background-size: 220% 100%;
+}
+.link-pending[data-link-pending] {
+  animation:
+    link-pending-in 160ms ease 100ms forwards,
+    link-pending-sweep 900ms linear 100ms infinite;
+}
+@keyframes link-pending-in {
+  to { opacity: 1; }
+}
+@keyframes link-pending-sweep {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+/* Small loading counter in the header while the Pings count streams in. */
+.count-pending {
+  display: inline-block;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+}
+
+/* --- Confirmations (follow, ally, equip, post, comment) -------------------- */
+
+/* One short pop plus a light ring that fades out. Premium, not cartoon. */
+.confirm-pop {
+  animation: confirm-pop var(--dur-confirm) var(--ease-out);
+}
+/* Twin of confirm-pop: alternating the name restarts the animation without a remount. */
+.confirm-pop-b {
+  animation: confirm-pop-b var(--dur-confirm) var(--ease-out);
+}
+@keyframes confirm-pop {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgb(25 230 255 / 0.55); }
+  30% { transform: scale(1.05); }
+  100% { transform: scale(1); box-shadow: 0 0 0 10px rgb(25 230 255 / 0); }
+}
+@keyframes confirm-pop-b {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgb(25 230 255 / 0.55); }
+  30% { transform: scale(1.05); }
+  100% { transform: scale(1); box-shadow: 0 0 0 10px rgb(25 230 255 / 0); }
+}
+
+/* A check that draws itself. */
+.check-draw path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: check-draw 280ms var(--ease-out) 60ms forwards;
+}
+@keyframes check-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* An optimistic item that is still on its way to the server. */
+.sending {
+  animation: sending-in 260ms var(--ease-out) both;
+}
+.sending [data-sending-bar] {
+  position: relative;
+  overflow: hidden;
+  height: 2px;
+  border-radius: 9999px;
+  background: rgb(44 37 80 / 0.8);
+}
+.sending [data-sending-bar]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: var(--gradient-holo);
+  animation: sending-bar 1.1s var(--ease-std) infinite;
+}
+@keyframes sending-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sending-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(260%); }
+}
+
+/* --- GP player progress (written by a ref, no React state per tick) ------- */
+
+.gp-progress {
+  transform-origin: left center;
+  transform: scaleX(var(--p, 0));
+  transition: transform 260ms linear;
+}
+
+/* --- View transitions ------------------------------------------------------ */
+
+/* Clicks during a transition reach the live page. */
+::view-transition {
+  pointer-events: none;
+}
+
+/* Avatar -> profile header morph. */
+::view-transition-group(.morph) {
+  animation-duration: var(--dur-morph);
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-image-pair(.morph) {
+  animation-name: vt-via-blur;
+}
+@keyframes vt-via-blur {
+  30% { filter: blur(2px); }
+}
+
+/* Same place, different content (feed / profile / GP tabs, links typed "tab").
+   Note: no view transition on plain route changes or Suspense reveals. React holds the
+   next commit until a running transition ends, which delayed content by ~200 ms. */
+::view-transition-old(.tab-swap) {
+  animation: var(--dur-exit) ease-in both vt-fade reverse;
+}
+::view-transition-new(.tab-swap) {
+  animation: var(--dur-enter) ease-out both vt-fade;
+}
+
+@keyframes vt-fade {
+  from { opacity: 0; filter: blur(3px); }
+  to { opacity: 1; filter: none; }
+}
+
+/* --- Reduced motion -------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+  .sk::after { display: none; }
+  .link-pending[data-link-pending] { opacity: 1; animation: none; }
+  .gp-progress { transition: none; }
+}

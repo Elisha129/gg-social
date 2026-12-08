@@ -1,7 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { deletePost } from "@/app/actions";
 import { ago, compact } from "@/lib/format";
 import { hueOf } from "@/lib/art";
+import { unoptimized } from "@/lib/img";
 import type { PostView } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { GameArt } from "./GameArt";
@@ -10,7 +13,20 @@ import { ReportButton } from "./ReportButton";
 import { VerifiedBadge } from "./VerifiedBadge";
 
 /** Feed card: glass with a pointer spotlight; the tagged game lends its colour and cover art. */
-export function PostCard({ post, myId, linkToPost = true, index = 0 }: { post: PostView; myId: string | null; linkToPost?: boolean; index?: number }) {
+export function PostCard({
+  post,
+  myId,
+  linkToPost = true,
+  index = 0,
+  avatarTransition = false,
+}: {
+  post: PostView;
+  myId: string | null;
+  linkToPost?: boolean;
+  index?: number;
+  /** Morph this avatar into the profile header on tap. Only one card per author may set it. */
+  avatarTransition?: boolean;
+}) {
   const a = post.author;
   const href = a ? `/u/${a.username}` : "#";
   const hue = post.game ? hueOf(post.game.name) : 276;
@@ -20,7 +36,15 @@ export function PostCard({ post, myId, linkToPost = true, index = 0 }: { post: P
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-24 opacity-60" style={{ background: `radial-gradient(60% 100% at 15% 0%, hsl(${hue} 90% 60% / .22), transparent 70%)` }} />
       <div className="relative flex gap-3.5 p-4 sm:p-5">
         <Link href={href} className="shrink-0" aria-label={a ? `${a.display_name} profile` : "Player"}>
-          <Avatar profile={a} />
+          {avatarTransition && a ? (
+            <ViewTransition name={`avatar-${a.username}`} share="morph" default="none">
+              <span className="block rounded-full">
+                <Avatar profile={a} />
+              </span>
+            </ViewTransition>
+          ) : (
+            <Avatar profile={a} />
+          )}
         </Link>
         <div className="min-w-0 flex-1">
           <header className="flex min-w-0 items-center gap-2">
@@ -38,8 +62,17 @@ export function PostCard({ post, myId, linkToPost = true, index = 0 }: { post: P
             {post.body}
           </p>
           {post.media_type === "image" && post.media_url && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={post.media_url} alt={`Image from ${a?.display_name ?? "a player"}${post.body ? `: ${post.body.slice(0, 120)}` : ""}`} loading="lazy" className="mt-3 max-h-[520px] w-full rounded-2xl bg-void/40 object-cover ring-1 ring-frost/10" />
+            // Card column is at most ~560 px wide; 4:3 is reserved until the real ratio is known.
+            <Image
+              src={post.media_url}
+              alt={`Image from ${a?.display_name ?? "a player"}${post.body ? `: ${post.body.slice(0, 120)}` : ""}`}
+              width={1200}
+              height={900}
+              sizes="(min-width: 1024px) 560px, (min-width: 640px) 580px, calc(100vw - 100px)"
+              loading={index < 2 ? "eager" : "lazy"}
+              unoptimized={unoptimized(post.media_url)}
+              className="mt-3 h-auto max-h-[520px] w-full rounded-2xl bg-void/40 object-cover ring-1 ring-frost/10"
+            />
           )}
 
           {post.game && (

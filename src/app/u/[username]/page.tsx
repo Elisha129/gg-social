@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { BottleCap, monogram } from "@/components/BottleCap";
@@ -21,6 +23,7 @@ import { getNextPicks, getOverallDetail, getPlayerGameScores } from "@/lib/skill
 import { getDropProgress, getScores, hydratePosts } from "@/lib/data";
 import { compact } from "@/lib/format";
 import { getLoadout } from "@/lib/loadout";
+import { unoptimized } from "@/lib/img";
 import { isOnAir } from "@/lib/onair";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost, Profile } from "@/lib/types";
@@ -131,9 +134,14 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           {/* Identity */}
           <section className="relative -mt-12 flex flex-wrap items-end gap-x-5 gap-y-4 px-1 sm:-mt-20 sm:px-6">
             <div className="relative">
-              <Frame frame={loadout.frame}>
-                <Avatar profile={profile} size="2xl" ring={loadout.frame ? undefined : "story"} />
-              </Frame>
+              {/* Same name as the tapped feed avatar: it morphs into this slot. */}
+              <ViewTransition name={`avatar-${profile.username}`} share="morph" default="none">
+                <span className="block rounded-full">
+                  <Frame frame={loadout.frame}>
+                    <Avatar profile={profile} size="2xl" ring={loadout.frame ? undefined : "story"} />
+                  </Frame>
+                </span>
+              </ViewTransition>
               {onAir && <span className="onair-tag absolute -bottom-1 left-1/2 -translate-x-1/2">On air</span>}
             </div>
             <div className="min-w-0 flex-1 pb-2 sm:basis-[22rem]">
@@ -277,6 +285,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                 <Link
                   key={t}
                   href={t === "posts" ? `/u/${profile.username}` : `/u/${profile.username}?tab=gps`}
+                  transitionTypes={["tab"]}
                   role="tab"
                   aria-selected={tab === t}
                   className={`press rounded-full px-5 py-2 font-display text-sm font-black tracking-[0.1em] uppercase ${tab === t ? "bg-frost text-void" : "text-muted hover:text-frost"}`}
@@ -285,31 +294,42 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                 </Link>
               ))}
             </div>
-            {postViews.length === 0 ? (
-              <p className="py-12 text-center text-muted">{tab === "gps" ? "No GP's yet." : "No posts yet."}</p>
-            ) : tab === "gps" ? (
-              <ul className="grid grid-cols-3 gap-2">
-                {postViews.map((g, i) => (
-                  <li key={g.id} className="reveal" style={{ ["--i" as string]: i }}>
-                    <Link href={`/post/${g.id}`} className="group relative block aspect-[9/16] overflow-hidden rounded-2xl bg-surface">
-                      {(g.thumbnail_url || g.media_type === "image") && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={(g.thumbnail_url ?? g.media_url)!} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                      )}
-                      <span className="absolute inset-0 bg-gradient-to-t from-void/80 via-transparent" />
-                      <span className="num absolute bottom-2 left-2.5 text-xs">▶ {compact(g.view_count)}</span>
-                      <span className="num absolute right-2.5 bottom-2 text-xs text-pink">gg {compact(g.like_count)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="space-y-3">
-                {postViews.map((p, i) => (
-                  <PostCard key={p.id} post={p} myId={me} index={i} />
-                ))}
+            <ViewTransition key={tab} name="profile-content" enter={{ tab: "tab-swap", default: "none" }} exit={{ tab: "tab-swap", default: "none" }} share={{ tab: "tab-swap", default: "none" }} default="none">
+              <div>
+                {postViews.length === 0 ? (
+                  <p className="py-12 text-center text-muted">{tab === "gps" ? "No GP's yet." : "No posts yet."}</p>
+                ) : tab === "gps" ? (
+                  <ul className="grid grid-cols-3 gap-2">
+                    {postViews.map((g, i) => (
+                      <li key={g.id} className="reveal" style={{ ["--i" as string]: i }}>
+                        <Link href={`/post/${g.id}`} className="group relative block aspect-[9/16] overflow-hidden rounded-2xl bg-surface">
+                          {(g.thumbnail_url || g.media_type === "image") && (
+                            <Image
+                              src={(g.thumbnail_url ?? g.media_url)!}
+                              alt=""
+                              fill
+                              sizes="(min-width: 1152px) 260px, (min-width: 1024px) 22vw, 33vw"
+                              loading={i < 6 ? "eager" : "lazy"}
+                              unoptimized={unoptimized((g.thumbnail_url ?? g.media_url)!)}
+                              className="object-cover transition-transform duration-500 group-hover:scale-105"
+                            />
+                          )}
+                          <span className="absolute inset-0 bg-gradient-to-t from-void/80 via-transparent" />
+                          <span className="num absolute bottom-2 left-2.5 text-xs">▶ {compact(g.view_count)}</span>
+                          <span className="num absolute right-2.5 bottom-2 text-xs text-pink">gg {compact(g.like_count)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="space-y-3">
+                    {postViews.map((p, i) => (
+                      <PostCard key={p.id} post={p} myId={me} index={i} />
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
+            </ViewTransition>
           </section>
         </div>
 

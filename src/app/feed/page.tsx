@@ -2,18 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PostCard } from "@/components/PostCard";
+import { Suspense, ViewTransition } from "react";
 import { PostComposer } from "@/components/PostComposer";
-import { RightRail } from "@/components/RightRail";
-import { StoriesRow } from "@/components/StoriesRow";
-import { Ticker } from "@/components/Ticker";
-import { getDropProgress, getScores, hydratePosts, PROFILE_LITE, STATUS_REASON, statusReason } from "@/lib/data";
+import { hydratePosts, PROFILE_LITE, STATUS_REASON, statusReason } from "@/lib/data";
 import { needsOnboarding } from "@/lib/onboarding";
 import { onAirCutoff } from "@/lib/onair";
-import { getStoryTray } from "@/lib/stories";
-import { getNextPicks } from "@/lib/skill";
 import { Avatar } from "@/components/Avatar";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost, ProfileLite } from "@/lib/types";
+import { FeedRail, FeedStories, FeedTicker } from "./parts";
+import { RailSkeleton, StoriesSkeleton, TickerSkeleton } from "./skeletons";
 
 export const metadata: Metadata = { title: "Feed" };
 
@@ -23,41 +21,32 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   const compose = sp.compose === "1";
   const me = await getUserId();
   const supabase = await createClient();
-  if (me && (await needsOnboarding(supabase, me))) redirect("/onboarding");
 
-  const { data: f } = me ? await supabase.from("follows").select("following_id").eq("follower_id", me) : { data: [] };
-  const followingIds = (f ?? []).map((r) => r.following_id as string);
-
-  let query = supabase.from("post_feed").select("*").eq("kind", "post").order("created_at", { ascending: false }).limit(50);
-  if (tab === "following" && me) query = query.in("author_id", [me, ...followingIds]);
-
-  const [{ data: rows }, { data: games }, { data: mine }, storyTray, scores, drop, { data: tagged }, { data: onAir }] = await Promise.all([
-    query,
+  // Critical path for the post list: one parallel round, then hydratePosts. Everything
+  // else (stories, ticker, rail) streams in behind its own Suspense boundary below.
+  const postsQuery = async () => {
+    let query = supabase.from("post_feed").select("*").eq("kind", "post").order("created_at", { ascending: false }).limit(50);
+    if (tab === "following" && me) {
+      const { data: f } = await supabase.from("follows").select("following_id").eq("follower_id", me);
+      query = query.in("author_id", [me, ...(f ?? []).map((r) => r.following_id as string)]);
+    }
+    return query;
+  };
+  const [onboarding, { data: rows }, { data: games }, { data: mine }, { data: onAir }] = await Promise.all([
+    me ? needsOnboarding(supabase, me) : Promise.resolve(false),
+    postsQuery(),
     supabase.from("games").select("id, name").order("name"),
     supabase.from("profiles").select(`${PROFILE_LITE}, status, ${STATUS_REASON}`).eq("id", me ?? "").maybeSingle(),
-    getStoryTray(supabase, me),
-    getScores(supabase),
-    me ? getDropProgress(supabase, me) : Promise.resolve({ total: 0, per: 25, into: 0, left: 25 }),
-    supabase.from("post_feed").select("game_id").not("game_id", "is", null).order("created_at", { ascending: false }).limit(200),
     supabase.from("profiles").select(`${PROFILE_LITE}, on_air_title`).gt("on_air_since", onAirCutoff()).not("on_air_url", "is", null).order("on_air_since", { ascending: false }).limit(12),
   ]);
+  if (onboarding) redirect("/onboarding");
+
   const live = (onAir ?? []) as (ProfileLite & { on_air_title: string | null })[];
   const blocked = mine && mine.status !== "active";
   const posts = await hydratePosts(supabase, (rows ?? []) as FeedPost[], me);
-
-  const ranked = [...scores.entries()].sort((a, b) => b[1].score - a[1].score);
-  const topIds = ranked.slice(0, 5).map(([id]) => id);
-  const { data: people } = await supabase.from("profiles").select(PROFILE_LITE).in("id", topIds);
-  const pmap = new Map(((people ?? []) as ProfileLite[]).map((p) => [p.id, p]));
-
-  const picks = me ? await getNextPicks(supabase, me, 3) : [];
-  const myScore = me ? scores.get(me) : undefined;
-  const myRank = me ? ranked.findIndex(([id]) => id === me) + 1 || null : null;
-  const counts = new Map<number, number>();
-  for (const r of tagged ?? []) counts.set(r.game_id, (counts.get(r.game_id) ?? 0) + 1);
-  const gname = new Map((games ?? []).map((g) => [g.id, g.name]));
-  const hot = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => ({ id, n, name: gname.get(id) ?? "" }));
   const first = (mine?.display_name ?? "player").split(" ")[0];
+  // The first card per author carries the avatar view transition name (names must be unique).
+  const seenAuthors = new Set<string>();
 
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,640px)_330px] lg:justify-center">
@@ -75,16 +64,9 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
           </h1>
         </section>
         <div className="-mx-4 mb-6 sm:mx-0">
-          <Ticker
-            items={[
-              { k: "GG score", v: myScore ? String(Math.round(myScore.score)) : "—", hot: true },
-              { k: "Rank", v: myRank ? `#${myRank}` : "—" },
-              { k: "Top", v: myScore?.percentile != null ? `${(100 - myScore.percentile).toFixed(1)}%` : "—" },
-              { k: "Next drop", v: `${drop.into}/${drop.per} gg` },
-              { k: "Players online", v: String(pmap.size + 3) },
-              { k: "Hot", v: hot[0]?.name ?? "—" },
-            ]}
-          />
+          <Suspense fallback={<TickerSkeleton />}>
+            <FeedTicker me={me} />
+          </Suspense>
         </div>
 
         {live.length > 0 && (
@@ -115,13 +97,16 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
           </section>
         )}
 
-        <StoriesRow me={(mine as ProfileLite | null) ?? null} mine={storyTray.mine} people={storyTray.people} />
+        <Suspense fallback={<StoriesSkeleton />}>
+          <FeedStories me={me} mine={(mine as ProfileLite | null) ?? null} />
+        </Suspense>
 
         <div className="sticky top-14 z-10 -mx-4 mb-4 flex items-center gap-1 bg-void/70 px-4 py-3 backdrop-blur-xl sm:mx-0 sm:rounded-full sm:px-1.5" role="tablist">
           {(["all", "following"] as const).map((t) => (
             <Link
               key={t}
               href={t === "all" ? "/feed" : "/feed?tab=following"}
+              transitionTypes={["tab"]}
               role="tab"
               aria-selected={tab === t}
               className={`press rounded-full px-5 py-2.5 font-display text-sm font-black tracking-[0.1em] uppercase transition-colors ${
@@ -147,38 +132,41 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
             <PostComposer games={games ?? []} me={(mine as ProfileLite | null) ?? null} autoFocus={compose} />
           )}
 
-          {posts.length === 0 ? (
-            <div className="py-20 text-center">
-              <p className="type-poster text-6xl">{tab === "following" ? "Queue's quiet." : "No posts yet."}</p>
-              <p className="mt-3 text-muted">
-                {tab === "following" ? (
-                  <>
-                    Follow some players to fill this up.{" "}
-                    <Link href="/search" className="text-frost underline underline-offset-4">
-                      Find players
-                    </Link>
-                  </>
-                ) : (
-                  "Be the first to post."
-                )}
-              </p>
+          {/* Tab switch = same place, different content: crossfade, only for links typed "tab". */}
+          <ViewTransition key={tab} name="feed-list" enter={{ tab: "tab-swap", default: "none" }} exit={{ tab: "tab-swap", default: "none" }} share={{ tab: "tab-swap", default: "none" }} default="none">
+            <div className="space-y-3">
+              {posts.length === 0 ? (
+                <div className="py-20 text-center">
+                  <p className="type-poster text-6xl">{tab === "following" ? "Queue's quiet." : "No posts yet."}</p>
+                  <p className="mt-3 text-muted">
+                    {tab === "following" ? (
+                      <>
+                        Follow some players to fill this up.{" "}
+                        <Link href="/search" className="text-frost underline underline-offset-4">
+                          Find players
+                        </Link>
+                      </>
+                    ) : (
+                      "Be the first to post."
+                    )}
+                  </p>
+                </div>
+              ) : (
+                posts.map((p, i) => {
+                  const morph = Boolean(p.author) && !seenAuthors.has(p.author_id);
+                  if (morph) seenAuthors.add(p.author_id);
+                  return <PostCard key={p.id} post={p} myId={me} index={i} avatarTransition={morph} />;
+                })
+              )}
             </div>
-          ) : (
-            posts.map((p, i) => <PostCard key={p.id} post={p} myId={me} index={i} />)
-          )}
+          </ViewTransition>
         </div>
       </div>
 
       {me && mine && (
-        <RightRail
-          me={mine as ProfileLite}
-          mine={myScore}
-          rank={myRank}
-          drop={drop}
-          top={topIds.map((id) => ({ p: pmap.get(id)!, s: scores.get(id)! })).filter((x) => x.p)}
-          games={hot}
-          picks={picks}
-        />
+        <Suspense fallback={<RailSkeleton />}>
+          <FeedRail me={me} mine={mine as ProfileLite} />
+        </Suspense>
       )}
     </div>
   );
