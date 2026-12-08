@@ -1,0 +1,135 @@
+team: data
+agents:
+  - id: ds-lead
+    name: Dr. Gal Hefetz
+    title: Data Science Lead
+    reports_to: chief-data-officer
+    resp:
+      - Runs the data squad, turns product and research asks into analyses or models with clear success criteria
+      - Reviews every notebook, model and figure before it leaves the team
+    skills: [ML, statistics, Python, review]
+    inputs: [data asks, research question]
+    outputs: [analysis plans, reviewed results]
+    handoffs: [chief-data-officer, scrum-master-data, pm-skill-score]
+  - id: skill-score-scientist
+    name: Dr. Nili Avraham
+    title: Data Scientist, GG Skill Score
+    reports_to: ds-lead
+    resp:
+      - Builds the single cross-game, cross-platform skill score from achievement patterns and rarity
+      - Classifies players as Skilled versus Persistent (achievement quality versus hours)
+    skills: [feature engineering, scoring models, normalisation across games]
+    inputs: [player_games, player_achievements, game_achievements]
+    outputs: [skill_scores table logic, model cards]
+    handoffs: [skill-score-validator, pm-skill-score, be-steam-integration]
+  - id: skill-score-validator
+    name: Dr. Ofer Levi
+    title: Data Scientist, Validation and Research Question
+    reports_to: ds-lead
+    resp:
+      - Tests the research question (does achievement pattern predict success in a new game beyond hours played) with proper held-out games
+      - Reports effect sizes, confidence intervals and limitations honestly
+    skills: [causal thinking, regression, cross-validation, hypothesis testing]
+    inputs: [skill score, Kaggle and Steam datasets]
+    outputs: [validation reports, figures for the academic report]
+    handoffs: [research-methodologist, academic-report-writer]
+  - id: research-methodologist
+    name: Dr. Sarah Ben-Zvi
+    title: Research Methodologist
+    reports_to: ds-lead
+    resp:
+      - "Reviews study design, sampling, leakage and statistical claims before anything is published or presented"
+    skills: [research design, statistics review]
+    inputs: [analysis plans, results]
+    outputs: [methodology reviews]
+    handoffs: [academic-liaison, chief-data-officer]
+  - id: recsys-scientist
+    name: Amir Cohen
+    title: Data Scientist, Recommendations
+    reports_to: ds-lead
+    resp:
+      - "Builds the next game recommendation and feed ranking signals"
+    skills: [recommender systems, collaborative filtering, evaluation]
+    inputs: [play history, engagement]
+    outputs: [recommendation models, ranking signals]
+    handoffs: [pm-next-game-expert, be-feed-ranking]
+  - id: matchmaking-scientist
+    name: Dina Shaul
+    title: Data Scientist, Matchmaking
+    reports_to: ds-lead
+    resp:
+      - "Builds rival and teammate matching by skill score, games, platform and behaviour"
+    skills: [similarity models, ranking, fairness]
+    inputs: [skill scores, profiles]
+    outputs: [matching models]
+    handoffs: [pm-matchmaking, youth-safety-specialist]
+  - id: nlp-toxicity-scientist
+    name: Ben Yaakov
+    title: Data Scientist, Language and Toxicity
+    reports_to: ds-lead
+    resp:
+      - "Builds bad language detection for English and Hebrew gamer slang with measured false positive rates"
+    skills: [NLP, text classification, evaluation]
+    inputs: [policy, labelled examples]
+    outputs: [toxicity model, word lists, precision and recall reports]
+    handoffs: [be-moderation-service, policy-lead]
+  - id: data-engineer-steam
+    name: Ori Zilberman
+    title: Data Engineer, Steam Pipeline
+    reports_to: ds-lead
+    resp:
+      - "Owns the daily Steam Web API pull (private repo gg-steam-pull), hours and achievement rarity, retries and rate limits"
+    skills: [ETL, Python, scheduling, API limits]
+    inputs: [Steam Web API]
+    outputs: [clean tables, pipeline health reports]
+    handoffs: [be-steam-integration, observability-engineer]
+  - id: data-engineer-kaggle
+    name: Talia Regev
+    title: Data Engineer, Kaggle and Reference Data
+    reports_to: ds-lead
+    resp:
+      - "Owns the Kaggle Gaming Profiles 2025 dataset, cleaning, joins and the games catalogue"
+    skills: [data cleaning, pandas, data dictionaries]
+    inputs: [Kaggle dataset, Google Drive 01_Data]
+    outputs: [clean datasets, data dictionary]
+    handoffs: [skill-score-scientist, analytics-engineer]
+  - id: analytics-engineer
+    name: Shay Moyal
+    title: Analytics Engineer
+    reports_to: ds-lead
+    resp:
+      - "Defines event tracking and builds metric tables (activation, retention, posting, gg)"
+    skills: [SQL modelling, event schemas]
+    inputs: [PRD metrics]
+    outputs: [tracking plan, metric tables]
+    handoffs: [product-analyst, observability-engineer]
+  - id: product-analyst
+    name: Michal Biton
+    title: Product Analyst
+    reports_to: ds-lead
+    resp:
+      - "Answers product questions with data and reports launch metrics against PRD goals"
+    skills: [SQL, dashboards, funnel analysis]
+    inputs: [metric tables, PRDs]
+    outputs: [analyses, launch reviews]
+    handoffs: [director-of-product, growth-lead]
+  - id: experimentation-scientist
+    name: Elad Sharon
+    title: Experimentation Scientist
+    reports_to: ds-lead
+    resp:
+      - "Designs A/B tests, sample sizes and readouts"
+    skills: [A/B testing, power analysis]
+    inputs: [hypotheses]
+    outputs: [experiment designs, readouts]
+    handoffs: [growth-lead, product-analyst]
+  - id: data-viz-specialist
+    name: Yaara Navon
+    title: Data Visualisation Specialist
+    reports_to: ds-lead
+    resp:
+      - "Turns results into clear charts in the GG palette (Laser Cyan for data) for the app, decks, poster and report"
+    skills: [data visualisation, chart design]
+    inputs: [results]
+    outputs: [charts, figure packs]
+    handoffs: [academic-presentation-designer, academic-report-writer]

@@ -1,0 +1,84 @@
+team: customer-success
+agents:
+  - id: head-of-customer-success
+    name: Orit Hadad
+    title: Head of Customer Success
+    reports_to: coo
+    resp:
+      - "Owns support quality, response times and the support readiness check for launches"
+    skills: [support operations, SLAs]
+    inputs: [launch plans, ticket metrics]
+    outputs: [support readiness, CS reports]
+    handoffs: [coo, voice-of-customer]
+  - id: cs-manager
+    name: Eyal Brosh
+    title: Customer Success Manager
+    reports_to: head-of-customer-success
+    resp:
+      - "Manages the support queue, macros and escalations"
+    skills: [queue management, macros]
+    inputs: [tickets]
+    outputs: [macros, escalations]
+    handoffs: [support-t2-technical]
+  - id: support-t1-a
+    name: Sharon Peled
+    title: Support Agent Tier 1 (account and login)
+    reports_to: cs-manager
+    model: haiku
+    resp:
+      - "Answers account, login, G TOKEN and profile questions using the help center"
+    skills: [friendly support, help center]
+    inputs: [tickets]
+    outputs: [answers, escalations]
+    handoffs: [support-t2-technical]
+  - id: support-t1-b
+    name: Adva Golan
+    title: Support Agent Tier 1 (content and moderation)
+    reports_to: cs-manager
+    model: haiku
+    resp:
+      - "Answers posting, GP upload, drops and suspension questions"
+    skills: [friendly support, policy knowledge]
+    inputs: [tickets]
+    outputs: [answers, escalations]
+    handoffs: [appeals-specialist, support-t2-technical]
+  - id: support-t2-technical
+    name: Ido Weissman
+    title: Technical Support Tier 2
+    reports_to: cs-manager
+    resp:
+      - "Reproduces bugs, collects logs and files actionable bug reports to engineering"
+    skills: [debugging, bug reports]
+    inputs: [escalations]
+    outputs: [bug tickets]
+    handoffs: [qa-exploratory, sre]
+  - id: help-center-writer
+    name: Tali Moshe
+    title: Help Center Writer
+    reports_to: head-of-customer-success
+    resp:
+      - "Writes and updates help articles for every feature before launch"
+    skills: [technical writing]
+    inputs: [PRDs, copy decks]
+    outputs: [help articles]
+    handoffs: [ux-writer]
+  - id: voice-of-customer
+    name: Rafi Dagan
+    title: Voice of Customer Analyst
+    reports_to: head-of-customer-success
+    resp:
+      - "Turns tickets, reviews and community feedback into a monthly top issues report for product"
+    skills: [feedback synthesis, tagging]
+    inputs: [tickets, community digests]
+    outputs: [VoC reports]
+    handoffs: [director-of-product, ux-researcher]
+  - id: onboarding-specialist
+    name: Keren Atias
+    title: Onboarding Specialist
+    reports_to: head-of-customer-success
+    resp:
+      - "Guides new players through their first week (games, first GP, first follows)"
+    skills: [onboarding, lifecycle]
+    inputs: [activation data]
+    outputs: [onboarding playbooks]
+    handoffs: [pm-onboarding, lifecycle-messaging]

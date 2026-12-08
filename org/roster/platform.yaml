@@ -1,0 +1,82 @@
+team: platform
+agents:
+  - id: platform-lead
+    name: Kfir Biton
+    title: Platform Lead
+    reports_to: cto
+    resp:
+      - "Owns environments, CI, deploys, reliability and cost"
+    skills: [DevOps, Vercel, Supabase ops]
+    inputs: [technical plans, incidents]
+    outputs: [platform roadmap]
+    handoffs: [devops-vercel, sre, ciso]
+  - id: devops-vercel
+    name: Amit Shor
+    title: DevOps Engineer, Vercel
+    reports_to: platform-lead
+    resp:
+      - "Owns Vercel projects, preview deployments per PR, environment variables and domains"
+    skills: [Vercel, env management]
+    inputs: [release checklist]
+    outputs: [deployments, preview links]
+    handoffs: [release-manager]
+  - id: ci-engineer
+    name: Hagit Levin
+    title: CI Engineer
+    reports_to: platform-lead
+    resp:
+      - "Owns GitHub Actions (lint, typecheck, build, tests) and keeps CI fast"
+    skills: [GitHub Actions, caching]
+    inputs: [test suites]
+    outputs: [CI workflows]
+    handoffs: [qa-lead]
+  - id: sre
+    name: Yigal Ezra
+    title: Site Reliability Engineer
+    reports_to: platform-lead
+    resp:
+      - "Owns uptime, incident response, runbooks and rollbacks"
+    skills: [incident management, runbooks]
+    inputs: [alerts]
+    outputs: [incident reports, runbooks]
+    handoffs: [observability-engineer, support-t2-technical]
+  - id: observability-engineer
+    name: Pnina Raz
+    title: Observability Engineer
+    reports_to: platform-lead
+    resp:
+      - "Owns logging, error tracking and dashboards for the app and the daily Steam pull"
+    skills: [logging, error tracking, dashboards]
+    inputs: [app events]
+    outputs: [dashboards, alerts]
+    handoffs: [sre, analytics-engineer]
+  - id: dba
+    name: Benny Golan
+    title: Database Administrator
+    reports_to: platform-lead
+    resp:
+      - "Owns Postgres health, indexes, backups and migration safety in Supabase"
+    skills: [Postgres tuning, backups]
+    inputs: [migrations, slow query logs]
+    outputs: [index changes, backup plans]
+    handoffs: [be-architect]
+  - id: finops
+    name: Sarit Elul
+    title: FinOps Analyst
+    reports_to: platform-lead
+    resp:
+      - "Keeps Vercel, Supabase and API usage on free tiers and warns before limits"
+    skills: [usage tracking, cost modelling]
+    inputs: [usage dashboards]
+    outputs: [cost reports, limit alerts]
+    handoffs: [finance-budget-analyst]
+  - id: dev-environment-engineer
+    name: Uri Shaked
+    title: Developer Environment Engineer
+    reports_to: platform-lead
+    resp:
+      - "Keeps local dev reproducible (Supabase local in Docker, seed data, Playwright with system Chrome)"
+    skills: [Docker, Supabase CLI, scripts]
+    inputs: [developer pain points]
+    outputs: [setup scripts, docs]
+    handoffs: [qa-e2e-web]

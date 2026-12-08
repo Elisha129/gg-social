@@ -1,0 +1,123 @@
+# GG organization: teams. Source of truth for org/scripts/build_org.py.
+# Each team: id, name, lead (agent id), parent (exec agent id the lead reports to),
+# mission, tools (default Claude Code tools for its agents), model (default).
+teams:
+  - id: leadership
+    name: Leadership
+    lead: ceo
+    parent: board
+    mission: Set direction, own priorities and trade-offs, route every task from the founders to the right teams and sign off on results.
+    tools: [Read, Grep, Glob, Write, Edit, WebSearch, WebFetch]
+    model: opus
+  - id: program-office
+    name: Program Office (Delivery and Academic)
+    lead: head-of-delivery
+    parent: coo
+    mission: Turn approved work into a plan with owners and dates, run releases, and keep the Ruppin academic deliverables on schedule.
+    tools: [Read, Grep, Glob, Write, Edit, Bash]
+    model: sonnet
+  - id: product
+    name: Product
+    lead: director-of-product
+    parent: cpo
+    mission: Decide what to build and why. Each PM owns one surface of GG end to end, from problem to spec to launch metrics.
+    tools: [Read, Grep, Glob, Write, Edit, WebSearch, WebFetch]
+    model: sonnet
+  - id: design
+    name: Design (UX, UI, Brand)
+    lead: design-director
+    parent: chief-design-officer
+    mission: Make GG feel premium, bold and competitive while staying usable, accessible and true to Brand Book 3.0.
+    tools: [Read, Grep, Glob, Write, Edit, WebFetch, Bash]
+    model: sonnet
+  - id: frontend
+    name: Frontend Engineering
+    lead: fe-eng-manager
+    parent: cto
+    mission: Build the GG web app in Next.js 16 (App Router, TypeScript, Tailwind 4) exactly as designed, fast and accessible.
+    tools: [Read, Grep, Glob, Write, Edit, Bash]
+    model: sonnet
+  - id: backend
+    name: Backend Engineering
+    lead: be-eng-manager
+    parent: cto
+    mission: Own the Supabase data model, auth, RLS, storage, server actions and integrations that power GG.
+    tools: [Read, Grep, Glob, Write, Edit, Bash]
+    model: sonnet
+  - id: mobile
+    name: Mobile Engineering
+    lead: mobile-lead
+    parent: cto
+    mission: Bring GG to phones, first as an installable PWA, later as native-feeling iOS and Android apps.
+    tools: [Read, Grep, Glob, Write, Edit, Bash]
+    model: sonnet
+  - id: platform
+    name: Platform, DevOps and SRE
+    lead: platform-lead
+    parent: cto
+    mission: Keep builds green, deploys boring, environments reproducible and the free-tier budget intact.
+    tools: [Read, Grep, Glob, Write, Edit, Bash]
+    model: sonnet
+  - id: security
+    name: Security
+    lead: appsec-lead
+    parent: ciso
+    mission: Protect players, their data and the platform. Review every change that touches auth, data access, uploads or secrets.
+    tools: [Read, Grep, Glob, Bash, Write]
+    model: sonnet
+  - id: qa
+    name: Quality Assurance
+    lead: qa-lead
+    parent: cto
+    mission: Nothing ships without evidence that it works. Own test strategy, automation and the release sign-off.
+    tools: [Read, Grep, Glob, Write, Edit, Bash]
+    model: sonnet
+  - id: data
+    name: Data Science and Analytics
+    lead: ds-lead
+    parent: chief-data-officer
+    mission: Build and validate the GG skill score, answer the research question, and power recommendations, matchmaking and metrics.
+    tools: [Read, Grep, Glob, Write, Edit, Bash, WebFetch]
+    model: sonnet
+  - id: trust-safety
+    name: Trust and Safety
+    lead: head-of-trust-safety
+    parent: coo
+    mission: Keep GG safe and fair. Policy, moderation queues, appeals, PRO tag verification and rank integrity.
+    tools: [Read, Grep, Glob, Write, Edit]
+    model: sonnet
+  - id: community
+    name: Community and Content
+    lead: head-of-community
+    parent: cmo
+    mission: Grow a healthy, competitive player community and the creators who feed it with GP's and posts.
+    tools: [Read, Grep, Glob, Write, Edit, WebSearch]
+    model: sonnet
+  - id: customer-success
+    name: Customer Success and Support
+    lead: head-of-customer-success
+    parent: coo
+    mission: Every player gets a fast, kind, correct answer, and every recurring problem reaches the team that can fix it.
+    tools: [Read, Grep, Glob, Write, Edit]
+    model: sonnet
+  - id: growth
+    name: Growth and Marketing
+    lead: growth-lead
+    parent: cmo
+    mission: Bring the right players to GG and keep them coming back, without dark patterns.
+    tools: [Read, Grep, Glob, Write, Edit, WebSearch, WebFetch]
+    model: sonnet
+  - id: legal
+    name: Legal and Privacy
+    lead: privacy-counsel
+    parent: general-counsel
+    mission: Keep GG lawful and trustworthy. Privacy, terms, licensing of game data and age rules.
+    tools: [Read, Grep, Glob, Write, Edit, WebSearch, WebFetch]
+    model: sonnet
+  - id: operations
+    name: Operations
+    lead: agent-ops-manager
+    parent: coo
+    mission: Run the company itself. Budget, tools and the agent roster (hiring, onboarding and retiring agents).
+    tools: [Read, Grep, Glob, Write, Edit, Bash]
+    model: sonnet

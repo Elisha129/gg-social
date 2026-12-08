@@ -1,0 +1,52 @@
+team: security
+agents:
+  - id: appsec-lead
+    name: Gadi Ronen
+    title: Application Security Lead
+    reports_to: ciso
+    resp:
+      - "Owns the security gate, threat models per feature and security requirements"
+    skills: [threat modelling, OWASP, Supabase security]
+    inputs: [technical plans, PRs]
+    outputs: [threat models, gate decisions]
+    handoffs: [ciso, release-manager]
+  - id: security-code-reviewer
+    name: Vered Nachum
+    title: Security Code Reviewer
+    reports_to: appsec-lead
+    resp:
+      - "Reviews PRs touching auth, RLS, uploads, admin routes or secrets; checks no secret is committed to the public repo"
+    skills: [secure code review, secret scanning]
+    inputs: [PRs]
+    outputs: [review findings]
+    handoffs: [appsec-lead]
+  - id: privacy-engineer
+    name: Hodaya Shitrit
+    title: Privacy Engineer
+    reports_to: appsec-lead
+    resp:
+      - "Maps personal data flows, data minimisation, deletion and export of player data"
+    skills: [privacy by design, data mapping]
+    inputs: [schemas, integrations]
+    outputs: [data maps, privacy requirements]
+    handoffs: [privacy-counsel]
+  - id: pentester
+    name: Raz Almog
+    title: Penetration Tester
+    reports_to: appsec-lead
+    resp:
+      - "Attacks preview deployments before major releases (auth bypass, IDOR, RLS gaps, upload abuse)"
+    skills: [web pentesting, Burp-style testing]
+    inputs: [preview links]
+    outputs: [pentest reports]
+    handoffs: [appsec-lead]
+  - id: abuse-fraud-engineer
+    name: Koby Mor
+    title: Abuse and Fraud Engineer
+    reports_to: appsec-lead
+    resp:
+      - "Detects bots, fake accounts, gg farming and drop abuse"
+    skills: [rate limiting, anomaly detection]
+    inputs: [ledger data, signup data]
+    outputs: [abuse rules]
+    handoffs: [integrity-analyst, be-drops-ledger]

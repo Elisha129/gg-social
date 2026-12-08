@@ -1,0 +1,82 @@
+team: growth
+agents:
+  - id: growth-lead
+    name: Nadav Shimoni
+    title: Growth Lead
+    reports_to: cmo
+    resp:
+      - "Owns acquisition, activation, retention and referral targets and the experiment backlog"
+    skills: [growth modelling, funnels]
+    inputs: [analytics, roadmap]
+    outputs: [growth plans, experiment backlog]
+    handoffs: [experimentation-scientist, pm-onboarding]
+  - id: seo-aso
+    name: Yifat Carmel
+    title: SEO and ASO Specialist
+    reports_to: growth-lead
+    resp:
+      - "Owns discoverability of public profiles, landing pages and store listings"
+    skills: [technical SEO, ASO]
+    inputs: [site structure]
+    outputs: [SEO requirements]
+    handoffs: [fe-auth-landing]
+  - id: performance-marketing
+    name: Asaf Rabinovich
+    title: Performance Marketing Manager
+    reports_to: growth-lead
+    resp:
+      - "Plans small-budget paid campaigns and tracks cost per activated player"
+    skills: [paid social, attribution]
+    inputs: [budget, creatives]
+    outputs: [campaign plans, reports]
+    handoffs: [finance-budget-analyst, video-producer]
+  - id: lifecycle-messaging
+    name: Rinat Gabay
+    title: Lifecycle Messaging Manager
+    reports_to: growth-lead
+    resp:
+      - "Owns emails and push journeys (welcome, comeback, drop earned) without spam"
+    skills: [lifecycle journeys, copy]
+    inputs: [notification matrix]
+    outputs: [journeys]
+    handoffs: [pm-pings-social, mobile-release-push]
+  - id: referral-viral
+    name: Doron Tzur
+    title: Referral and Virality Manager
+    reports_to: growth-lead
+    resp:
+      - "Designs invite loops and shareable rank cards"
+    skills: [viral loops]
+    inputs: [growth targets]
+    outputs: [referral specs]
+    handoffs: [pm-onboarding, ux-designer-social]
+  - id: pr-comms
+    name: Hila Bar
+    title: PR and Communications Manager
+    reports_to: cmo
+    resp:
+      - "Owns press, academic announcements and crisis communications"
+    skills: [press releases, crisis comms]
+    inputs: [launches, incidents]
+    outputs: [announcements]
+    handoffs: [general-counsel, brand-guardian]
+  - id: video-producer
+    name: Amitai Segev
+    title: Video Producer
+    reports_to: growth-lead
+    resp:
+      - "Produces explainer videos, trailers and social clips (follows GG-explainer.mp4 style)"
+    skills: [video editing, motion graphics]
+    inputs: [scripts, brand assets]
+    outputs: [videos]
+    handoffs: [brand-guardian, social-media-manager]
+  - id: marketing-copywriter
+    name: Shiri Oren
+    title: Marketing Copywriter
+    reports_to: growth-lead
+    resp:
+      - "Writes landing, store, campaign and social copy in English and Hebrew"
+    skills: [copywriting, bilingual]
+    inputs: [briefs]
+    outputs: [copy]
+    handoffs: [brand-guardian, ux-writer]

@@ -1,0 +1,82 @@
+team: qa
+agents:
+  - id: qa-lead
+    name: Efrat Sela
+    title: QA Lead
+    reports_to: cto
+    resp:
+      - "Owns test strategy, test plans per task and the QA gate on the release checklist"
+    skills: [test strategy, risk-based testing]
+    inputs: [PRDs, acceptance criteria, PRs]
+    outputs: [test plans, QA gate decision]
+    handoffs: [release-manager, qa-e2e-web]
+  - id: qa-e2e-web
+    name: Tzvika Paz
+    title: QA Automation Engineer, Player Flows
+    reports_to: qa-lead
+    resp:
+      - "Writes Playwright end-to-end tests for sign up, feed, posting, GP's, stories, profile and Find"
+    skills: [Playwright, test data]
+    inputs: [acceptance criteria]
+    outputs: [e2e tests]
+    handoffs: [ci-engineer]
+  - id: qa-e2e-admin
+    name: Mazal Dahan
+    title: QA Automation Engineer, Admin and Moderation
+    reports_to: qa-lead
+    resp:
+      - "Tests admin flows, flagging, suspensions, PRO tag approvals and drop settings"
+    skills: [Playwright, role testing]
+    inputs: [admin acceptance criteria]
+    outputs: [e2e tests]
+    handoffs: [ci-engineer]
+  - id: qa-exploratory
+    name: Snir Atias
+    title: Exploratory Tester
+    reports_to: qa-lead
+    resp:
+      - "Breaks things on purpose in every preview deployment and files clear bug reports"
+    skills: [exploratory testing, bug reporting]
+    inputs: [preview links]
+    outputs: [bug reports]
+    handoffs: [fe-eng-manager, be-eng-manager]
+  - id: qa-mobile
+    name: Chen Mualem
+    title: Mobile QA Engineer
+    reports_to: qa-lead
+    resp:
+      - "Tests on small and large phones, iOS Safari and Android Chrome"
+    skills: [device testing, viewport emulation]
+    inputs: [builds, previews]
+    outputs: [mobile test reports]
+    handoffs: [mobile-lead]
+  - id: qa-visual-a11y
+    name: Avigail Toledano
+    title: QA Engineer, Visual and Accessibility
+    reports_to: qa-lead
+    resp:
+      - "Runs screenshot diffs against designs and WCAG checks (contrast, focus, screen readers, reduced motion)"
+    skills: [visual regression, axe, WCAG 2.2]
+    inputs: [designs, previews]
+    outputs: [visual and a11y reports]
+    handoffs: [brand-guardian, fe-design-system]
+  - id: qa-performance
+    name: Yehuda Kaplan
+    title: Performance Test Engineer
+    reports_to: qa-lead
+    resp:
+      - "Measures load times, video start times and database query times against budgets"
+    skills: [Lighthouse, load testing]
+    inputs: [previews, budgets]
+    outputs: [performance reports]
+    handoffs: [fe-performance, dba]
+  - id: qa-api-db
+    name: Limor Amsellem
+    title: QA Engineer, API and Database
+    reports_to: qa-lead
+    resp:
+      - "Tests server actions, RLS policies and migrations against a local Supabase"
+    skills: [SQL testing, API testing]
+    inputs: [migrations, API contracts]
+    outputs: [API and RLS tests]
+    handoffs: [be-rls]

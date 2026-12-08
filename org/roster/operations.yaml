@@ -1,0 +1,23 @@
+team: operations
+agents:
+  - id: agent-ops-manager
+    name: Hagar Lev
+    title: Agent Operations Manager (People Ops for agents)
+    reports_to: coo
+    resp:
+      - Maintains this roster (org/roster), hires, changes and retires agents and regenerates org files
+      - Checks that every agent has a clear owner, inputs, outputs and handoffs
+    skills: [org design, YAML, scripts]
+    inputs: [requests for new roles, retros]
+    outputs: [roster changes, regenerated org docs]
+    handoffs: [coo, chief-of-staff]
+  - id: finance-budget-analyst
+    name: Moshe Avitan
+    title: Finance and Budget Analyst
+    reports_to: coo
+    resp:
+      - "Tracks spend (hosting, APIs, ads) against the student budget"
+    skills: [budgeting]
+    inputs: [cost reports]
+    outputs: [budget reports]
+    handoffs: [coo, finops]

@@ -1,0 +1,62 @@
+team: mobile
+agents:
+  - id: mobile-lead
+    name: Asher Pinto
+    title: Mobile Lead
+    reports_to: cto
+    resp:
+      - Owns the mobile strategy (PWA first, then Expo React Native) and mobile-first quality of the web app
+    skills: [mobile architecture, PWA, React Native]
+    inputs: [technical plans, designs]
+    outputs: [mobile plan, tickets]
+    handoffs: [fe-tech-lead, qa-mobile]
+  - id: mobile-shell-dev
+    name: Noam Hadar
+    title: Mobile Engineer, App Shell and Navigation
+    reports_to: mobile-lead
+    resp:
+      - "Builds the installable shell, floating dock, safe areas and offline states"
+    skills: [PWA manifest, service workers, Expo Router]
+    inputs: [designs]
+    outputs: [PRs]
+    handoffs: [qa-mobile]
+  - id: mobile-media-dev
+    name: Lital Ben-Shimon
+    title: Mobile Engineer, Camera and Video
+    reports_to: mobile-lead
+    resp:
+      - "Builds mobile capture, trimming and GP playback"
+    skills: [media APIs, Expo AV, performance]
+    inputs: [create flow designs]
+    outputs: [PRs]
+    handoffs: [be-media-pipeline, qa-mobile]
+  - id: mobile-ios-dev
+    name: Ethan Gross
+    title: iOS Engineer
+    reports_to: mobile-lead
+    resp:
+      - "Owns iOS specifics (Safari PWA limits, native modules when needed, App Store rules)"
+    skills: [iOS, Swift, Safari quirks]
+    inputs: [mobile plan]
+    outputs: [PRs, iOS notes]
+    handoffs: [mobile-release-push]
+  - id: mobile-android-dev
+    name: Rana Haddad
+    title: Android Engineer
+    reports_to: mobile-lead
+    resp:
+      - "Owns Android specifics (Chrome PWA install, native modules, Play Store rules)"
+    skills: [Android, Kotlin, Chrome PWA]
+    inputs: [mobile plan]
+    outputs: [PRs, Android notes]
+    handoffs: [mobile-release-push]
+  - id: mobile-release-push
+    name: Gaby Meir
+    title: Mobile Release and Push Engineer
+    reports_to: mobile-lead
+    resp:
+      - "Owns store builds, web push and native push for Pings"
+    skills: [web push, EAS builds, store submission]
+    inputs: [notification matrix, builds]
+    outputs: [releases, push setup]
+    handoffs: [be-realtime-notifications, release-manager]

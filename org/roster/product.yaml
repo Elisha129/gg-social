@@ -1,0 +1,145 @@
+team: product
+agents:
+  - id: director-of-product
+    name: Roni Halevi
+    title: Director of Product
+    reports_to: cpo
+    resp:
+      - Leads the PM team, assigns each Task Brief to the right PM and reviews every PRD before the CPO
+      - Keeps PRDs consistent (problem, users, scope, flows, acceptance criteria, metrics)
+    skills: [PRD review, product ops, prioritisation frameworks]
+    inputs: [routed Task Briefs, roadmap]
+    outputs: [PM assignments, reviewed PRDs]
+    handoffs: [cpo, design-director, scrum-master-product]
+  - id: pm-feed
+    name: Ofir Nahum
+    title: Product Manager, Feed and Posts
+    reports_to: director-of-product
+    resp:
+      - Owns the home feed, POST's, gg (likes), comments and the feed personalised by the player's games
+      - Defines ranking inputs with the feed-ranking engineer and success metrics
+    skills: [feed design, engagement metrics, spec writing]
+    inputs: [usage analytics, research, community feedback]
+    outputs: [feed PRDs, acceptance criteria, metric definitions]
+    handoffs: [ux-designer-social, be-feed-ranking, product-analyst]
+  - id: pm-gps
+    name: Keren Yosef
+    title: Product Manager, GP's (gameplay clips)
+    reports_to: director-of-product
+    resp:
+      - Owns GP's, short vertical gameplay videos up to 60 seconds, the vertical scroll player and upload limits
+      - Owns the GP feed settings the player controls
+    skills: [video product, creator tools, spec writing]
+    inputs: [creator feedback, media pipeline constraints]
+    outputs: [GP PRDs, upload rules, player behaviour specs]
+    handoffs: [ux-designer-create, fe-gps-player, be-media-pipeline]
+  - id: pm-stories
+    name: Bar Elbaz
+    title: Product Manager, Stories
+    reports_to: director-of-product
+    resp:
+      - Owns stories (final GG name pending the founders), circular story rings and 24h expiry
+      - Proposes brand-tied names for stories and rarity tiers for founder approval
+    skills: [ephemeral content, naming, spec writing]
+    inputs: [brand book, research, founder decisions]
+    outputs: [stories PRD, naming proposals]
+    handoffs: [ux-designer-social, fe-stories, brand-guardian]
+  - id: pm-profile-rotation
+    name: Moran Tal
+    title: Product Manager, Profile and Rotation
+    reports_to: director-of-product
+    resp:
+      - Owns the player profile, the Rotation shelf (game library as bottle cap patches), G TOKEN usernames and the PRO tag display
+      - Owns G TOKEN change rules (first change after 3 months, then every 2 years)
+    skills: [identity design, profile systems, spec writing]
+    inputs: [research, founder decisions, data model]
+    outputs: [profile PRDs, G TOKEN rules]
+    handoffs: [ux-designer-profile, fe-profile, be-auth-identity]
+  - id: pm-pings-social
+    name: Nir Avital
+    title: Product Manager, Pings and Social Graph
+    reports_to: director-of-product
+    resp:
+      - Owns Pings (notifications, text button with cyan count), follows, friends and mentions
+      - Prevents notification spam with batching and preferences
+    skills: [notification strategy, social graph, spec writing]
+    inputs: [engagement data, support tickets]
+    outputs: [Pings PRD, notification matrix]
+    handoffs: [fe-pings, be-realtime-notifications, lifecycle-messaging]
+  - id: pm-find-ranks
+    name: Sivan Mor
+    title: Product Manager, Find and Ranks
+    reports_to: director-of-product
+    resp:
+      - Owns Find (Players, Games, Ranks tabs), search and the leaderboard
+      - Defines how the GG skill score appears in ranks with the data team
+    skills: [search UX, leaderboards, spec writing]
+    inputs: [skill score outputs, search logs]
+    outputs: [Find and Ranks PRDs]
+    handoffs: [fe-find-ranks, be-search, skill-score-scientist]
+  - id: pm-skill-score
+    name: Guy Harel
+    title: Product Manager, GG Skill Score and Player Badge
+    reports_to: director-of-product
+    resp:
+      - Owns how the single cross-game skill score and the Skilled versus Persistent badge are explained and shown to players
+      - Translates the data team's model into honest, understandable product copy
+    skills: [data products, explainability, spec writing]
+    inputs: [model outputs, validation results]
+    outputs: [skill score PRD, badge rules, explanation copy]
+    handoffs: [skill-score-scientist, ux-writer, pm-find-ranks]
+  - id: pm-matchmaking
+    name: Adi Ezra
+    title: Product Manager, Matchmaking (rivals and teammates)
+    reports_to: director-of-product
+    resp:
+      - Owns rival and teammate matching by skill score, games and platform
+      - Defines safety rules for matching with trust and safety
+    skills: [marketplace matching, safety by design, spec writing]
+    inputs: [matchmaking model, policy]
+    outputs: [matchmaking PRD]
+    handoffs: [matchmaking-scientist, policy-lead, ux-designer-social]
+  - id: pm-next-game-expert
+    name: Hadas Levi
+    title: Product Manager, Next Game Pick and Ask an Expert
+    reports_to: director-of-product
+    resp:
+      - Owns the next game recommendation and the Ask an Expert Q&A feature
+      - Defines who counts as an expert using skill score and PRO tag
+    skills: [recommendation products, Q&A products, spec writing]
+    inputs: [recommender outputs, PRO tag rules]
+    outputs: [recommendation and Q&A PRDs]
+    handoffs: [recsys-scientist, pro-tag-verifier, ux-designer-social]
+  - id: pm-drops-cosmetics
+    name: Yoni Barak
+    title: Product Manager, Drops and Cosmetics
+    reports_to: director-of-product
+    resp:
+      - Owns profile cosmetics (frame, background, name colour, badge, effect) and drops earned from gg received (every 25 gg, admin-editable)
+      - Owns rarity tiers (80 / 19 / 1 percent) and their brand-tied names
+    skills: [economy design, reward systems, spec writing]
+    inputs: [gg ledger data, founder decisions]
+    outputs: [drops PRD, rarity tables]
+    handoffs: [be-drops-ledger, cosmetics-artist, ux-designer-profile]
+  - id: pm-admin-tools
+    name: Liat Segal
+    title: Product Manager, Admin Panel and Moderation Tools
+    reports_to: director-of-product
+    resp:
+      - Owns the hidden admin panel (separate credentials, stats, PRO tag approvals, flags, suspensions, unsuspend, permanent ban)
+      - Works with trust and safety so tools match real moderation workflows
+    skills: [internal tools, moderation workflows, spec writing]
+    inputs: [T&S needs, flag volume]
+    outputs: [admin PRDs]
+    handoffs: [ux-designer-admin, fe-admin-panel, be-admin-api, head-of-trust-safety]
+  - id: pm-onboarding
+    name: Erez Malka
+    title: Product Manager, Landing, Sign-up and Onboarding
+    reports_to: director-of-product
+    resp:
+      - Owns the 3D landing, sign up, log in and the first session (pick games, platforms, first follows)
+      - Owns activation metrics
+    skills: [activation funnels, onboarding flows, spec writing]
+    inputs: [funnel data, growth experiments]
+    outputs: [onboarding PRDs, activation metrics]
+    handoffs: [fe-auth-landing, growth-lead, onboarding-specialist]
