@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { BottleCap, monogram } from "@/components/BottleCap";
+import { Badge, BackgroundLayer, EffectLayer, Frame, nameStyle } from "@/components/Cosmetics";
 import { CountUp } from "@/components/CountUp";
 import { AllyButton } from "@/components/AllyButton";
 import { FollowButton } from "@/components/FollowButton";
@@ -15,6 +16,7 @@ import { Sparkline } from "@/components/Sparkline";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { getDropProgress, getScores, hydratePosts } from "@/lib/data";
 import { compact } from "@/lib/format";
+import { getLoadout } from "@/lib/loadout";
 import { isOnAir } from "@/lib/onair";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost, Profile } from "@/lib/types";
@@ -43,6 +45,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const { data: profile } = await supabase.from("profiles").select("*").eq("username", username.toLowerCase()).maybeSingle<Profile>();
   if (!profile) notFound();
   const isMe = me === profile.id;
+  const loadoutP = getLoadout(supabase, profile.id);
 
   const [platforms, favs, followers, following, posts, iFollow, followsMe, plays, scores, drop, myPostIds, allyCount, bond] = await Promise.all([
     supabase.from("profile_platforms").select("handle, platforms(id, name, sort)").eq("profile_id", profile.id),
@@ -70,6 +73,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const favList = ((favs.data ?? []) as unknown as FavRow[]).filter((f) => f.games).map((f) => f.games!);
   const favIds = new Set(favList.map((g) => g.id));
   const playList = ((plays.data ?? []) as unknown as { games: { id: number; name: string } | null }[]).map((p) => p.games!).filter((g) => g && !favIds.has(g.id));
+  const loadout = await loadoutP;
+  const nameLook = nameStyle(loadout.name_color);
   const postViews = await hydratePosts(supabase, (posts.data ?? []) as FeedPost[], me);
   const score = scores.get(profile.id);
   const ranked = [...scores.entries()].sort((a, b) => b[1].score - a[1].score);
@@ -99,6 +104,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         <GameArt name={mainGame} label={false} className="absolute inset-0 size-full scale-110 opacity-90" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_20%,rgb(8_7_15/.65)_70%,#08070f)]" />
         <div className="absolute inset-0 bg-[radial-gradient(60%_80%_at_85%_10%,rgb(255_46_136/.25),transparent_70%)]" />
+        <BackgroundLayer bg={loadout.background} className="opacity-60 mix-blend-screen" />
+        <EffectLayer effect={loadout.effect} />
         <p aria-hidden className="type-outline absolute -right-4 -bottom-6 text-[140px] whitespace-nowrap select-none sm:text-[240px]">
           {profile.username}
         </p>
@@ -113,14 +120,17 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           {/* Identity */}
           <section className="relative -mt-12 flex flex-wrap items-end gap-x-5 gap-y-4 px-1 sm:-mt-20 sm:px-6">
             <div className="relative">
-              <Avatar profile={profile} size="2xl" ring="story" />
+              <Frame frame={loadout.frame}>
+                <Avatar profile={profile} size="2xl" ring={loadout.frame ? undefined : "story"} />
+              </Frame>
               {onAir && <span className="onair-tag absolute -bottom-1 left-1/2 -translate-x-1/2">On air</span>}
             </div>
             <div className="min-w-0 flex-1 pb-2">
               <div className="flex min-w-0 items-center gap-3">
-                <h1 className="type-poster truncate text-5xl sm:text-7xl" dir="auto">
+                <h1 className={`type-poster truncate text-5xl sm:text-7xl ${nameLook.className}`} style={nameLook.style} dir="auto">
                   {profile.display_name}
                 </h1>
+                <Badge badge={loadout.badge} size={34} />
                 {profile.is_verified && <VerifiedBadge className="scale-125" />}
               </div>
               <p className="mt-2 font-mono text-sm text-muted">
@@ -194,6 +204,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                 {drop.into}
                 <span className="text-muted">/{drop.per}</span>
               </span>
+              <Link href="/locker" className="eyebrow shrink-0 hover:text-frost">
+                Locker →
+              </Link>
             </section>
           )}
 
@@ -288,7 +301,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
 
         <div className="hidden pt-10 lg:block">
           <div className="sticky top-24">
-            <PlayerCard profile={profile} score={score?.score ?? null} percentile={score?.percentile ?? null} rank={rank} type={score?.player_type ?? null} gg={drop.total} />
+            <PlayerCard profile={profile} score={score?.score ?? null} percentile={score?.percentile ?? null} rank={rank} type={score?.player_type ?? null} gg={drop.total} loadout={loadout} />
             <p className="mt-8 text-center font-mono text-[10px] tracking-[0.2em] text-muted uppercase">Move your cursor over the card</p>
           </div>
         </div>

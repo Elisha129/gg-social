@@ -1,0 +1,39 @@
+# Handoff: W2 (drops and cosmetics, G TOKEN rules, onboarding) from director-of-product + fe-eng-manager to qa-lead, brand-guardian
+
+- **Status:** done (pending gates)
+- **What I did:** Leads planned, specialists built, and leads reviewed the work:
+  - **be-drops-ledger:** migration 0006 adds 11 items (34 total, every slot has all 3 rarities) and `unique (slot, name)`, plus `mark_drops_seen()`. It also backfills gg given before 0002 into `gg_ledger`, counting each once with self-gg excluded, and rolls the drops those gg earned.
+  - **be-auth-identity:** the first G TOKEN change now counts from `created_at` (sign-up). 0002 counted it from the time 0002 ran. Players cannot write the bookkeeping columns. The cooldown stays in the 0002 trigger.
+  - **pm-onboarding:** `profiles.onboarded_at` (existing players backfilled as done), `complete_onboarding()`, and `/onboarding` with 3 steps (platforms, games, suggested players). Skip is available, and onboarding is shown once.
+  - **cosmetics-artist + fe-profile:** the SVG/CSS cosmetics renderer, the `/locker` page, the drop reveal, and loadout rendering on the profile and PlayerCard.
+- **Where it is:** branch `task1/w2`.
+  - `supabase/migrations/0006_drops_tokens_onboarding.sql`
+  - `src/lib/cosmetics.ts` (`RARITY_NAMES` placeholder constant, slots, types), `src/lib/loadout.ts`, `src/lib/onboarding.ts`
+  - `src/components/Cosmetics.tsx` + `cosmetics.css` (Frame, Badge, BackgroundLayer, EffectLayer, RarityTag, CosmeticSwatch)
+  - `src/app/locker/` (page, actions.ts, DropReveal, LockerButtons), `src/app/onboarding/` (page, actions.ts, OnboardingFlow)
+  - Small additive edits:
+    - `PlayerCard.tsx`: optional `loadout` prop.
+    - `u/[username]/page.tsx`: the loadout, plus a Locker link on Next drop.
+    - `Header.tsx`: a Locker link that becomes a "New drop" pill.
+    - `feed/page.tsx` and `settings/page.tsx`: redirect first-timers to /onboarding.
+    - `settings/ProfileForm.tsx`: the G TOKEN line shows a date. It also fixes a bug where the "Games I play" and "GP's feed" panels sat inside Basics.
+- **How I checked it:**
+  - `npm run lint` and `npx next build` pass.
+  - Migrations 0001-0004 + 0006 apply cleanly on a local Postgres 16 with Supabase stubs. Checks run as the `authenticated` role:
+    - A new player is blocked from changing the G TOKEN until created_at + 3 months. A player who joined a year ago can change once, then is blocked for 2 years.
+    - Writing `username_changes` is denied.
+    - Equipping an item the player doesn't own fails RLS. Equipping an owned item works.
+    - `roll_drop` is denied to players.
+    - 27 gg including 1 self-gg give 26 counted and 1 drop.
+    - The backfill gives 30 counted (3 self-gg excluded) and 1 drop.
+    - `complete_onboarding` sets the date once.
+  - Screenshots of every catalogue item, a full loadout on the banner and the PlayerCard, and the reveal (sealed and open) came from a temporary preview route that was removed before commit. They are not in the repo.
+  - Not tested end to end against a live Supabase.
+- **What the next owner needs to know:**
+  - Rarity names are placeholders in `RARITY_NAMES` (src/lib/cosmetics.ts) until the founders decide. `public.rarities.name` holds the same placeholders and the UI does not read it.
+  - 0006 must run after 0005. It is not re-runnable (it adds a constraint and a column).
+  - Without 0006, pages still work: onboarding is never forced, and the Locker shows "catalogue not set up" if the 0002 tables are missing.
+  - Suggested players rank by shared games, then shared platforms, then followers and PRO. They come from the newest 200 active profiles, which is fine for the beta.
+  - Admin edits to `gg_per_drop` (W3) work with the progress UI, which reads `drop_settings`.
+  - Brand review already applied: a badge named "GG WP" was renamed "Well Played" (GG is never typed), and the holo background no longer hue-rotates out of the pink/violet/cyan palette.
+- **Gates still needed:** qa-lead (browser pass on a live Supabase: sign up, onboarding, gg to 25, reveal, equip), brand-guardian (sign-off on the cosmetics set and the Volt `#C8FF2E` legendary inherited from 0002), appsec-lead (RLS on profile_loadout and player_cosmetics; the new functions).

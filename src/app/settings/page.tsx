@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { needsOnboarding } from "@/lib/onboarding";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { Game, Platform, Profile } from "@/lib/types";
 import { ProfileForm } from "./ProfileForm";
@@ -10,6 +11,8 @@ export default async function SettingsPage() {
   const me = await getUserId();
   if (!me) redirect("/login");
   const supabase = await createClient();
+  // Sign-up and the email confirm link land here: first-timers go to onboarding.
+  if (await needsOnboarding(supabase, me)) redirect("/onboarding");
 
   const [profile, platforms, games, myPlatforms, myGames, played, gpGames, nextChange] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", me).single<Profile>(),

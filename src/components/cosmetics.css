@@ -1,0 +1,179 @@
+/* GG cosmetics: frames, backgrounds, effects. SVG and CSS only, no images.
+   Motion stops under prefers-reduced-motion (global rule in globals.css). */
+
+/* ---- Frames ------------------------------------------------------------ */
+.gc-frame {
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  pointer-events: none;
+  box-shadow: 0 0 0 2px var(--color-void), 0 0 0 5px var(--gc-c), 0 0 var(--gc-glow, 0px) var(--gc-c);
+}
+.gc-frame-spin {
+  box-shadow: 0 0 var(--gc-glow, 0px) var(--gc-c);
+}
+.gc-frame-spin::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  background: conic-gradient(from var(--gc-a, 0deg), var(--gc-c), #f4f2ff, var(--gc-c2, var(--gc-c)), var(--gc-c));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+  animation: gc-spin 4s linear infinite;
+}
+.gc-frame-holo::before {
+  background: conic-gradient(from var(--gc-a, 0deg), #ff2e88, #b07bff, #19e6ff, #ffd1e6, #ff2e88);
+}
+@property --gc-a {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes gc-spin {
+  to { --gc-a: 360deg; }
+}
+
+/* ---- Backgrounds ------------------------------------------------------- */
+.gc-bg-grid {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--gc-c) 30%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--gc-c) 30%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+.gc-bg-scan::after {
+  content: "";
+  position: absolute;
+  inset: -40% 0 auto;
+  height: 40%;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--gc-c) 35%, transparent), transparent);
+  animation: gc-scan 5s linear infinite;
+}
+@keyframes gc-scan {
+  to { transform: translateY(350%); }
+}
+.gc-bg-corridor {
+  position: absolute;
+  inset: 45% -50% -40%;
+  transform: perspective(240px) rotateX(62deg);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--gc-c) 55%, transparent) 1.5px, transparent 1.5px),
+    linear-gradient(90deg, color-mix(in srgb, var(--gc-c) 55%, transparent) 1.5px, transparent 1.5px);
+  background-size: 36px 36px;
+  animation: gc-floor 2.4s linear infinite;
+  mask-image: linear-gradient(180deg, transparent, #000 40%);
+}
+@keyframes gc-floor {
+  to { background-position: 0 36px; }
+}
+/* Holo stays inside the brand's pink / violet / cyan: the light turns, the hues don't drift. */
+.gc-bg-holo {
+  background:
+    radial-gradient(80% 60% at 50% 120%, rgb(8 7 15 / 0.7), transparent 70%),
+    conic-gradient(from var(--gc-a, 0deg) at 30% 20%, #ff2e88, #b07bff, #19e6ff, #ffd1e6, #8b3dff, #ff2e88);
+  animation: gc-spin 12s linear infinite;
+}
+
+/* ---- Effects ----------------------------------------------------------- */
+.gc-fx-scanlines {
+  background: repeating-linear-gradient(180deg, rgb(244 242 255 / 0.07) 0 1px, transparent 1px 4px);
+  animation: gc-drift 8s linear infinite;
+}
+@keyframes gc-drift {
+  to { background-position: 0 80px; }
+}
+.gc-fx-pixel {
+  position: absolute;
+  top: -10%;
+  width: 4px;
+  height: 4px;
+  background: #19e6ff;
+  box-shadow: 0 0 6px #19e6ff;
+  animation: gc-fall 3.2s linear infinite;
+}
+@keyframes gc-fall {
+  0% { transform: translateY(0); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translateY(1200%); opacity: 0; }
+}
+.gc-fx-glitch::before,
+.gc-fx-glitch::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6%;
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: gc-glitch 3.6s steps(1) infinite;
+}
+.gc-fx-glitch::before { top: 30%; background: rgb(25 230 255 / 0.5); }
+.gc-fx-glitch::after { top: 62%; background: rgb(255 46 136 / 0.5); animation-delay: 0.15s; }
+@keyframes gc-glitch {
+  0%, 82%, 100% { opacity: 0; transform: none; }
+  84% { opacity: 1; transform: translateX(-6%); }
+  88% { opacity: 1; transform: translateX(4%) scaleY(2); }
+  92% { opacity: 0.7; transform: translate(-2%, 140%); }
+}
+.gc-fx-spark {
+  position: absolute;
+  bottom: -6px;
+  width: 3px;
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(#fff, var(--gc-c, #c8ff2e));
+  box-shadow: 0 0 8px var(--gc-c, #c8ff2e);
+  animation: gc-rise 2.6s var(--ease-out) infinite;
+}
+@keyframes gc-rise {
+  0% { transform: translateY(0) scaleY(0.6); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(-900%) scaleY(1); opacity: 0; }
+}
+.gc-fx-beam {
+  background: radial-gradient(60% 50% at 50% 110%, rgb(200 255 46 / 0.35), transparent 70%);
+  animation: gc-pulse 2.6s ease-in-out infinite;
+}
+.gc-fx-glow {
+  background: radial-gradient(70% 60% at 50% 40%, rgb(176 123 255 / 0.28), transparent 70%);
+  animation: gc-pulse 3.2s ease-in-out infinite;
+}
+@keyframes gc-pulse {
+  50% { opacity: 0.35; }
+}
+.gc-fx-gridpulse {
+  background-image:
+    linear-gradient(rgb(25 230 255 / 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(25 230 255 / 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+  animation: gc-pulse 2.4s ease-in-out infinite;
+}
+
+/* ---- Drop reveal ------------------------------------------------------- */
+@keyframes gc-shake {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-7deg) scale(1.03); }
+  40% { transform: rotate(6deg) scale(1.05); }
+  60% { transform: rotate(-4deg) scale(1.07); }
+  80% { transform: rotate(3deg) scale(1.09); }
+}
+.gc-shake { animation: gc-shake 0.9s var(--ease-std) infinite; }
+@keyframes gc-burst {
+  from { transform: scale(0.2); opacity: 1; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+.gc-burst { animation: gc-burst 900ms var(--ease-out) both; }
+@keyframes gc-pop {
+  0% { transform: scale(0.4) rotate(-12deg); opacity: 0; filter: blur(8px); }
+  60% { transform: scale(1.08) rotate(2deg); opacity: 1; filter: none; }
+  100% { transform: none; }
+}
+.gc-pop { animation: gc-pop 700ms var(--ease-out) both; }
+.gc-rays {
+  background: repeating-conic-gradient(from 0deg, var(--gc-c) 0 6deg, transparent 6deg 24deg);
+  mask-image: radial-gradient(closest-side, #000, transparent);
+  animation: gc-spin-rays 14s linear infinite;
+}
+@keyframes gc-spin-rays {
+  to { transform: rotate(360deg); }
+}
