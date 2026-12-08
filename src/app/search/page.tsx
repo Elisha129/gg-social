@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PinnedMe } from "@/components/PinnedMe";
 import { Avatar } from "@/components/Avatar";
 import { GameArt } from "@/components/GameArt";
+import { EmptyState, type EmptyIcon } from "@/components/EmptyState";
+import { PageTitle } from "@/components/PageTitle";
+import { RANK_HREF, Unranked } from "@/components/Unranked";
 import { PostCard } from "@/components/PostCard";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { cleanSearch, getScores, hydratePosts, PROFILE_LITE } from "@/lib/data";
@@ -33,13 +37,12 @@ export default async function FindPage({ searchParams }: PageProps<"/search">) {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <p className="eyebrow">Players · games · ranks</p>
-      <h1 className="type-poster mt-2 text-8xl sm:text-[140px]">
-        Find <span className="text-holo">yours.</span>
-      </h1>
-      <form role="search" className="mt-6">
+      <PageTitle eyebrow="Players · games · ranks" accent="yours.">
+        Find
+      </PageTitle>
+      <form role="search" className="mt-4 sm:mt-6">
         <input type="hidden" name="tab" value={tab === "ranks" ? "players" : tab} />
-        <label data-spot className="glass flex h-16 items-center gap-3 rounded-full px-6 focus-within:shadow-[0_0_0_2px_var(--color-cyan),0_0_30px_rgb(25_230_255/.3)]">
+        <label data-spot className="glass flex h-14 items-center sm:h-16 gap-3 rounded-full px-6 focus-within:shadow-[0_0_0_2px_var(--color-cyan),0_0_30px_rgb(25_230_255/.3)]">
           <svg viewBox="0 0 24 24" className="size-5 shrink-0 text-muted" aria-hidden>
             <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
             <path d="M15.5 15.5L21 21" stroke="currentColor" strokeWidth="2" />
@@ -53,7 +56,7 @@ export default async function FindPage({ searchParams }: PageProps<"/search">) {
         </label>
       </form>
 
-      <nav className="mt-6 inline-flex gap-1 rounded-full bg-void/50 p-1.5 ring-1 ring-frost/10 backdrop-blur-xl" aria-label="Find sections">
+      <nav className="mt-4 inline-flex gap-1 sm:mt-6 rounded-full bg-void/50 p-1.5 ring-1 ring-frost/10 backdrop-blur-xl" aria-label="Find sections">
         {TABS.map((t) => (
           <Link key={t.key} href={href(t.key)} aria-current={tab === t.key ? "page" : undefined} className={`press rounded-full px-5 py-2 font-display text-sm font-black tracking-[0.1em] uppercase ${tab === t.key ? "bg-frost text-void" : "text-muted hover:text-frost"}`}>
             {t.label}
@@ -83,11 +86,20 @@ export default async function FindPage({ searchParams }: PageProps<"/search">) {
 async function Players({ q, me }: { q: string; me: string | null }) {
   const supabase = await createClient();
   let query = supabase.from("profiles").select(PROFILE_LITE).limit(30);
-  query = q ? query.or(`username.ilike.*${q}*,display_name.ilike.*${q}*`).order("username") : query.order("created_at", { ascending: false });
+  // "New on GG" shows players who have claimed a tag; fresh "Player · player123456" accounts mid-setup
+  // read as empty bots. Search still finds everyone.
+  query = q
+    ? query.or(`username.ilike.*${q}*,display_name.ilike.*${q}*`).order("username")
+    : query.not("token_claimed_at", "is", null).order("created_at", { ascending: false });
   const { data } = await query;
   const players = ((data ?? []) as ProfileLite[]).filter((p) => p.id !== me);
   const scores = await getScores(supabase, players.map((p) => p.id));
-  if (!players.length) return <Empty line={q ? `Nothing for "${q}".` : "No players yet."} />;
+  if (!players.length)
+    return q ? (
+      <Empty icon="search" line={`No players match "${q}".`} sub="Check the G TOKEN spelling, or browse who's new." action={{ href: "/search?tab=players", label: "See new players" }} />
+    ) : (
+      <Empty icon="search" line="No players yet." sub="You're early. Invite your squad and claim the top spots." action={{ href: "/search?tab=ranks", label: "See ranks" }} />
+    );
   return (
     <>
       <p className="eyebrow mt-6 mb-2">{q ? `Results · ${players.length}` : "New on GG"}</p>
@@ -128,7 +140,7 @@ async function Games({ q }: { q: string }) {
   const counts = new Map<number, number>();
   for (const r of plays ?? []) counts.set(r.game_id, (counts.get(r.game_id) ?? 0) + 1);
   const list = (games ?? []).sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
-  if (!list.length) return <Empty line={`Nothing for "${q}".`} />;
+  if (!list.length) return <Empty icon="search" line={`No games match "${q}".`} sub="Try a shorter name, like part of the title." action={{ href: "/search?tab=games", label: "All games" }} />;
   return (
     <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
       {list.map((g, i) => (
@@ -175,7 +187,13 @@ async function Ranks({ me, gameRank }: { me: string | null; gameRank: number | n
       })}
     </nav>
   );
-  if (!ranked.length) return <>{chips}<Empty line="Rank pending." sub="Scores appear once players link Steam." /></>;
+  if (!ranked.length)
+    return (
+      <>
+        {chips}
+        <Empty icon="match" line="No ranks yet." sub="Scores land when players link Steam. Be first on the board." action={me ? { href: RANK_HREF, label: "Get ranked" } : undefined} />
+      </>
+    );
   const { data } = await supabase.from("profiles").select(PROFILE_LITE).in("id", ranked.slice(0, 100).map(([id]) => id).concat(me ?? []));
   const pmap = new Map(((data ?? []) as ProfileLite[]).map((p) => [p.id, p]));
   const myIdx = me ? ranked.findIndex(([id]) => id === me) : -1;
@@ -224,7 +242,7 @@ async function Ranks({ me, gameRank }: { me: string | null; gameRank: number | n
           if (!p) return null;
           const isMe = id === me;
           return (
-            <li key={id} className="reveal" style={{ ["--i" as string]: j }}>
+            <li key={id} id={isMe ? "rank-me" : undefined} className="reveal" style={{ ["--i" as string]: j }}>
               <Link
                 href={`/u/${p.username}`}
                 data-spot
@@ -253,9 +271,17 @@ async function Ranks({ me, gameRank }: { me: string | null; gameRank: number | n
         })}
       </ol>
 
-      {myRow && myIdx >= 3 && (
+      {me && !myRow && (
         <div className="sticky z-10 mt-4" style={{ bottom: "calc(env(safe-area-inset-bottom) + 96px)" }}>
-          <div className="flex items-center gap-4 rounded-full bg-[linear-gradient(135deg,rgb(255_46_136/.25),rgb(139_61_255/.25))] py-3 pr-6 pl-3 ring-1 ring-pink/40 backdrop-blur-xl shadow-[0_10px_40px_-10px_rgb(255_46_136/.6)]">
+          <div className="rounded-[20px] bg-[#120e24]/90 shadow-[0_10px_40px_-10px_rgb(8_7_15/.9)] backdrop-blur-xl">
+            <Unranked variant="row" mine />
+          </div>
+        </div>
+      )}
+
+      {myRow && myIdx >= 3 && (
+        <PinnedMe targetId="rank-me">
+          <div className="flex items-center gap-4 rounded-full bg-[linear-gradient(135deg,rgb(255_46_136/.25),rgb(139_61_255/.25)),linear-gradient(#120e24,#120e24)] py-3 pr-6 pl-3 ring-1 ring-pink/40 backdrop-blur-xl shadow-[0_10px_40px_-10px_rgb(255_46_136/.6)]">
             {pmap.get(myRow[0]) && <Avatar profile={pmap.get(myRow[0])!} size="sm" ring="story" />}
             <span className="font-display text-sm font-black tracking-[0.12em] uppercase">You</span>
             <span className="num text-sm text-frost/80">#{num(myIdx + 1)}</span>
@@ -263,7 +289,7 @@ async function Ranks({ me, gameRank }: { me: string | null; gameRank: number | n
             {/* GG Pink: the one key number on this screen */}
             <span className="num glow-pink text-3xl text-pink">{Math.round(myRow[1].score)}</span>
           </div>
-        </div>
+        </PinnedMe>
       )}
     </>
   );
@@ -276,7 +302,7 @@ async function GameHub({ gameId, me }: { gameId: number; me: string | null }) {
     supabase.from("post_feed").select("*").eq("game_id", gameId).eq("kind", "post").order("created_at", { ascending: false }).limit(20),
     supabase.from("profile_games").select("profile_id").eq("game_id", gameId).limit(24),
   ]);
-  if (!game) return <Empty line="Game not found." />;
+  if (!game) return <Empty icon="search" line="Game not found." sub="It may have been renamed or removed." action={{ href: "/search?tab=games", label: "All games" }} />;
   const posts = await hydratePosts(supabase, (rows ?? []) as FeedPost[], me);
   const ids = (playerRows ?? []).map((r) => r.profile_id);
   const { data: people } = ids.length ? await supabase.from("profiles").select(PROFILE_LITE).in("id", ids) : { data: [] };
@@ -304,18 +330,17 @@ async function GameHub({ gameId, me }: { gameId: number; me: string | null }) {
       )}
       <div className="mt-8 border-t border-line">
         <div className="-mx-4 sm:mx-0">
-          {posts.length ? posts.map((p) => <PostCard key={p.id} post={p} myId={me} />) : <Empty line="No posts for this game yet." />}
+          {posts.length ? (
+            posts.map((p) => <PostCard key={p.id} post={p} myId={me} />)
+          ) : (
+            <Empty icon="post" line="No posts for this game yet." sub={`Start the ${game.name} conversation.`} action={{ href: "/create?type=post", label: "Post about it" }} />
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-function Empty({ line, sub }: { line: string; sub?: string }) {
-  return (
-    <div className="py-16 text-center">
-      <p className="type-title text-4xl">{line}</p>
-      {sub && <p className="mt-2 text-muted">{sub}</p>}
-    </div>
-  );
+function Empty({ line, sub, action, icon }: { line: string; sub: string; action?: { href: string; label: string }; icon: EmptyIcon }) {
+  return <EmptyState className="mt-6" icon={icon} title={line} body={sub} action={action} />;
 }

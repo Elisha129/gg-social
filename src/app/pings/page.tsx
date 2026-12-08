@@ -3,6 +3,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { EmptyState } from "@/components/EmptyState";
+import { PageTitle } from "@/components/PageTitle";
+import { DropTip } from "@/components/Tips";
+import { FollowButton } from "@/components/FollowButton";
 import { acceptAlly, declineAlly } from "@/app/actions";
 import { getDropProgress, getPings, PROFILE_LITE, splitPings, type Ping } from "@/lib/data";
 import type { ProfileLite } from "@/lib/types";
@@ -49,6 +53,12 @@ export default async function PingsPage() {
   const askerMap = new Map(((askers ?? []) as ProfileLite[]).map((p) => [p.id, p]));
   const requests = (asks ?? []).map((a) => ({ at: a.created_at as string, who: askerMap.get(a.requester_id as string) })).filter((r) => r.who);
   const { today, earlier } = splitPings(pings);
+  // Who I already follow among the people who followed me: the rest get a "Follow back" right in the row.
+  const followerIds = [...new Set(pings.filter((p) => p.kind === "follow" && p.who).map((p) => p.who!.id))];
+  const { data: back } = followerIds.length
+    ? await supabase.from("follows").select("following_id").eq("follower_id", me).in("following_id", followerIds)
+    : { data: [] };
+  const followingBack = new Set((back ?? []).map((r) => r.following_id as string));
   const groups = [
     { title: "Today", items: fold(today) },
     { title: "Earlier", items: fold(earlier) },
@@ -56,10 +66,11 @@ export default async function PingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <p className="eyebrow">What happened while you played</p>
-      <h1 className="type-poster mt-2 text-8xl sm:text-[140px]">Pings<span className="text-holo">.</span></h1>
+      <PageTitle eyebrow="What happened while you played">
+        Pings<span className="text-holo">.</span>
+      </PageTitle>
 
-      <section className="relative mt-6 overflow-hidden rounded-[28px] p-6 ring-1 ring-frost/15" style={{ background: "linear-gradient(135deg, rgb(255 46 136 / .22), rgb(139 61 255 / .22) 50%, rgb(25 230 255 / .14))" }}>
+      <section className="relative mt-4 overflow-hidden rounded-[28px] p-5 sm:mt-6 sm:p-6 ring-1 ring-frost/15" style={{ background: "linear-gradient(135deg, rgb(255 46 136 / .22), rgb(139 61 255 / .22) 50%, rgb(25 230 255 / .14))" }}>
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-30 mix-blend-color-dodge [background:repeating-linear-gradient(115deg,rgb(255_255_255/.08)_0_1px,transparent_1px_6px)]" />
         <div className="relative flex items-center gap-5">
           <div className="relative grid size-24 shrink-0 place-items-center">
@@ -82,6 +93,7 @@ export default async function PingsPage() {
           </span>
         </div>
       </section>
+      <DropTip into={drop.into} per={drop.per} />
 
       {requests.length > 0 && (
         <section className="mt-8">
@@ -119,17 +131,22 @@ export default async function PingsPage() {
       )}
 
       {groups.length === 0 && requests.length === 0 ? (
-        <div className="py-16 text-center">
-          <p className="type-title text-4xl">No pings yet.</p>
-          <p className="mt-2 text-muted">Post something. The gg will come.</p>
-        </div>
+        <EmptyState
+          className="mt-8"
+          icon="pings"
+          title="No pings yet."
+          body="Pings arrive when players gg, follow or ALLY you. A GP is the fastest way to get one."
+          action={{ href: "/create?type=gp", label: "Post your first GP" }}
+        />
       ) : (
         groups.map((g) => (
           <section key={g.title} className="mt-8">
             <h2 className="eyebrow mb-2">{g.title}</h2>
             <ul className="space-y-2">
-              {g.items.map((p, i) => (
-                <li key={i} className="reveal" style={{ ["--i" as string]: i }}>
+              {g.items.map((p, i) => {
+                const followBack = p.kind === "follow" && p.who != null && !followingBack.has(p.who.id);
+                return (
+                <li key={i} className="reveal relative" style={{ ["--i" as string]: i }}>
                   <Link href={p.postId ? `/post/${p.postId}` : p.who ? `/u/${p.who.username}` : "#"} data-spot className="glass flex items-start gap-3 rounded-[20px] p-3.5 hover:bg-frost/5">
                     <span className="relative shrink-0">
                       <Avatar profile={p.who} size="sm" />
@@ -144,8 +161,14 @@ export default async function PingsPage() {
                         <span className="truncate font-bold" dir="auto">{p.who?.display_name ?? "Player"}</span>
                         {p.who?.is_verified && <VerifiedBadge />}
                         {p.others.length > 0 && <span className="num shrink-0 text-xs text-frost">+{p.others.length}</span>}
-                        <span className="shrink-0 text-muted">{VERB[p.kind]}</span>
+                        {!followBack && <span className="shrink-0 text-muted">{VERB[p.kind]}</span>}
                       </span>
+                      {/* With a Follow back button the row is narrow: verb and time move to a second line so the name stays readable. */}
+                      {followBack && (
+                        <span className="mt-0.5 block text-sm text-muted">
+                          {VERB[p.kind]} · <span className="font-mono text-xs">{ago(p.at)}</span>
+                        </span>
+                      )}
                       {p.text && (
                         <span className="mt-0.5 block truncate text-sm text-muted" dir="auto">
                           {p.kind === "reply" ? p.text : `“${p.text}”`}
@@ -155,12 +178,20 @@ export default async function PingsPage() {
                     <span className="flex shrink-0 items-center gap-2">
                       {p.kind === "gg" && <span className="grid h-6 place-items-center rounded-full px-2 font-display text-[11px] font-black text-white shadow-[0_0_12px_rgb(255_46_136/.5)] [background:linear-gradient(135deg,#ff2e88,#b07bff)]">gg</span>}
                       {p.kind === "ally" && <span className="grid h-6 place-items-center rounded-full bg-cyan/15 px-2 font-mono text-[10px] font-bold text-cyan ring-1 ring-cyan/40">ALLY</span>}
-                      {p.kind === "follow" && <span className="grid h-6 place-items-center rounded-full bg-cyan/15 px-2 font-mono text-[10px] font-bold text-cyan ring-1 ring-cyan/40">NEW</span>}
-                      <span className="font-mono text-xs text-muted">{ago(p.at)}</span>
+                      {p.kind === "follow" && !followBack && <span className="grid h-6 place-items-center rounded-full bg-cyan/15 px-2 font-mono text-[10px] font-bold text-cyan ring-1 ring-cyan/40">NEW</span>}
+                      {!followBack && <span className="font-mono text-xs text-muted">{ago(p.at)}</span>}
+                      {/* Room for the Follow back button, which sits outside the link (no button inside a link). */}
+                      {followBack && <span aria-hidden className="w-[7.5rem]" />}
                     </span>
                   </Link>
+                  {followBack && (
+                    <span className="absolute top-1/2 right-3 -translate-y-1/2">
+                      <FollowButton targetId={p.who!.id} following={false} followsMe size="sm" />
+                    </span>
+                  )}
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </section>
         ))

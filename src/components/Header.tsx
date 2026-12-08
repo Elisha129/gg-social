@@ -1,12 +1,20 @@
 import Link from "next/link";
-import { getPings, splitPings } from "@/lib/data";
+import { Suspense } from "react";
+import { countPingsToday } from "@/lib/data";
 import { countUnseenDrops } from "@/lib/loadout";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
 import { Dock } from "./Dock";
+import { LinkPending } from "./LinkPending";
 import { Logo } from "./Logo";
 
-/** Signed in: slim top bar (logo + Pings) and the floating dock. Signed out: logo + auth links. */
+const NAV = "press relative flex h-10 items-center gap-2 rounded-full px-3 font-display text-sm font-black tracking-[0.08em] uppercase hover:bg-raised";
+
+/**
+ * Signed in: slim top bar (logo + Pings) and the floating dock. Signed out: logo + auth links.
+ * Only the cheap profile read (the dock avatar) blocks the page; the Pings count and the
+ * drop badge stream in behind Suspense so they never hold up the page or a server action.
+ */
 export async function Header() {
   const userId = await getUserId();
 
@@ -31,13 +39,7 @@ export async function Header() {
   }
 
   const supabase = await createClient();
-  const newDrops = countUnseenDrops(supabase, userId);
-  const [{ data: me }, pings] = await Promise.all([
-    supabase.from("profiles").select("id, username, display_name, avatar_url, is_verified").eq("id", userId).single<ProfileLite>(),
-    getPings(supabase, userId, 30),
-  ]);
-  const fresh = splitPings(pings).today.length;
-  const unseen = await newDrops;
+  const { data: me } = await supabase.from("profiles").select("id, username, display_name, avatar_url, is_verified").eq("id", userId).single<ProfileLite>();
 
   return (
     <>
@@ -47,42 +49,62 @@ export async function Header() {
             <Logo className="h-7 w-auto" />
           </Link>
           <nav className="ms-auto flex items-center gap-1" aria-label="Account">
-            <Link
-              href="/pings"
-              className="press flex h-10 items-center gap-2 rounded-full px-3 font-display text-sm font-black tracking-[0.08em] uppercase hover:bg-raised"
-              aria-label={`Pings, ${fresh} new today`}
-            >
+            <Link href="/pings" className={NAV}>
               Pings
-              {fresh > 0 ? (
-                <span className="num grid h-6 min-w-6 place-items-center rounded-full bg-cyan px-1.5 text-xs text-void shadow-[0_0_14px_rgb(25_230_255/.6)]">{fresh}</span>
-              ) : (
-                <span className="num text-sm text-muted">0</span>
-              )}
+              <Suspense fallback={<span aria-hidden className="sk count-pending" />}>
+                <PingsCount userId={userId} />
+              </Suspense>
+              <LinkPending />
             </Link>
-            <Link
-              href="/locker"
-              aria-label={unseen ? `Locker, ${unseen} new drop${unseen > 1 ? "s" : ""}` : "Locker"}
-              className={`press flex h-10 items-center gap-2 rounded-full px-3 font-display text-sm font-black tracking-[0.08em] uppercase hover:bg-raised ${unseen ? "text-frost" : "text-muted hover:text-frost"}`}
-            >
-              {unseen ? (
-                <>
-                  <span className="live-dot size-2 rounded-full bg-pink shadow-[0_0_12px_rgb(255_46_136/.9)]" />
-                  New drop
-                </>
-              ) : (
-                "Locker"
-              )}
-            </Link>
-            <Link
-              href="/settings"
-              className="press hidden h-10 items-center rounded-full px-3 font-display text-sm font-black tracking-[0.08em] text-muted uppercase hover:bg-raised hover:text-frost sm:flex"
-            >
+            <Suspense fallback={<LockerLink unseen={0} />}>
+              <LockerBadge userId={userId} />
+            </Suspense>
+            <Link href="/settings" className={`${NAV} hidden text-muted hover:text-frost sm:flex`}>
               Settings
+              <LinkPending />
             </Link>
           </nav>
         </div>
       </header>
       <Dock me={me ?? null} />
     </>
+  );
+}
+
+async function PingsCount({ userId }: { userId: string }) {
+  const fresh = await countPingsToday(await createClient(), userId);
+  return fresh > 0 ? (
+    <span className="num rise grid h-6 min-w-6 place-items-center rounded-full bg-cyan px-1.5 text-xs text-void shadow-[0_0_14px_rgb(25_230_255/.6)]">
+      {fresh}
+      <span className="sr-only"> new today</span>
+    </span>
+  ) : (
+    <span className="num text-sm text-muted">
+      0<span className="sr-only"> new today</span>
+    </span>
+  );
+}
+
+async function LockerBadge({ userId }: { userId: string }) {
+  return <LockerLink unseen={await countUnseenDrops(await createClient(), userId)} />;
+}
+
+function LockerLink({ unseen }: { unseen: number }) {
+  return (
+    <Link
+      href="/locker"
+      aria-label={unseen ? `Locker, ${unseen} new drop${unseen > 1 ? "s" : ""}` : "Locker"}
+      className={`${NAV} ${unseen ? "text-frost" : "text-muted hover:text-frost"}`}
+    >
+      {unseen ? (
+        <>
+          <span className="live-dot size-2 rounded-full bg-pink shadow-[0_0_12px_rgb(255_46_136/.9)]" />
+          New drop
+        </>
+      ) : (
+        "Locker"
+      )}
+      <LinkPending />
+    </Link>
   );
 }

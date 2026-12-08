@@ -71,6 +71,7 @@ A gate applies when the task touches its area. The gate owner signs **pass** or 
 | Privacy and legal | `privacy-counsel` | New personal data, third-party data, terms, punishments |
 | T&S readiness | `head-of-trust-safety` | New user-generated content or social interaction |
 | Support readiness | `head-of-customer-success` | Anything players will notice |
+| **Experience** | `design-director` with `ux-researcher` | Any player-facing flow: tested as a brand-new, empty account (no seed data), first 5 minutes judged for clarity and delight, not only function. Added 08/12/2026 after Task 2 retro |
 
 ## 6. Delivery
 1. `release-manager` merges or publishes, with release notes.

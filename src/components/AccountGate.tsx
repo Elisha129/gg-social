@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { signOut } from "@/app/actions";
 import { STATUS_REASON, statusReason } from "@/lib/data";
 import { APPEALS_EMAIL } from "@/lib/policy";
+import { isSetupOpenPath } from "@/lib/setup";
+import { needsSetup } from "@/lib/setup-server";
 import { createClient, getUserId } from "@/lib/supabase/server";
+import { SetupGuard } from "./SetupGuard";
 
 /** Paths a suspended or banned player can still open. */
 const OPEN_WHILE_BLOCKED = ["/guidelines", "/login", "/signup", "/auth"];
@@ -15,15 +19,33 @@ type Standing = { status: string; reason: string | null; until: string | null; b
 /**
  * Suspended and banned players see a clear blocked screen instead of the app.
  * Posting is also blocked in the database (RLS, migration 0007); this screen is the friendly half.
+ *
+ * Setup gate (UX uplift P1, founder decision c): a new player whose card is not revealed yet goes to
+ * /setup from any app path except setup, settings, legal, help and auth. One extra indexed read here,
+ * never in proxy.ts. Existing accounts are not forced (profile_setup.required = false, 0010).
  */
 export async function AccountGate({ children }: { children: React.ReactNode }) {
   const me = await getUserId();
   if (!me) return children;
   const path = (await headers()).get("x-gg-path") ?? "";
-  if (OPEN_WHILE_BLOCKED.some((p) => path === p || path.startsWith(p + "/"))) return children;
-
   const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select(`status, suspended_until, ${STATUS_REASON}`).eq("id", me).maybeSingle();
+
+  const [setup, { data }] = await Promise.all([
+    needsSetup(supabase, me),
+    OPEN_WHILE_BLOCKED.some((p) => path === p || path.startsWith(p + "/"))
+      ? Promise.resolve({ data: null })
+      : supabase.from("profiles").select(`status, suspended_until, ${STATUS_REASON}`).eq("id", me).maybeSingle(),
+  ]);
+  const active = !data || data.status === "active";
+  if (setup && active) {
+    if (path && !isSetupOpenPath(path)) redirect(`/setup?next=${encodeURIComponent(path)}`);
+    return (
+      <>
+        <SetupGuard />
+        {children}
+      </>
+    );
+  }
   if (!data || data.status === "active") return children;
   const until = data.suspended_until as string | null;
   const standing: Standing = {

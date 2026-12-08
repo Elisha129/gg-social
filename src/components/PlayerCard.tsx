@@ -2,6 +2,7 @@ import { Avatar } from "./Avatar";
 import { Badge, BackgroundLayer, EffectLayer, Frame, nameStyle } from "./Cosmetics";
 import { HoloCard } from "./HoloCard";
 import { Logo } from "./Logo";
+import { SealedValue, Unranked } from "./Unranked";
 import type { Loadout } from "@/lib/cosmetics";
 import type { ProfileLite } from "@/lib/types";
 
@@ -14,6 +15,9 @@ export function PlayerCard({
   type,
   gg,
   loadout,
+  mine = false,
+  steamLinked,
+  provisional = false,
   className = "",
 }: {
   profile: ProfileLite;
@@ -24,6 +28,11 @@ export function PlayerCard({
   gg: number;
   /** Equipped cosmetics (drops). Optional: the card renders plain without them. */
   loadout?: Loadout;
+  /** Your own card: an unranked score shows the "Link Steam to reveal" CTA. */
+  mine?: boolean;
+  steamLinked?: boolean;
+  /** The score is a self-placement from setup (0010), not a measured one. */
+  provisional?: boolean;
   className?: string;
 }) {
   const name = nameStyle(loadout?.name_color);
@@ -52,16 +61,25 @@ export function PlayerCard({
         </div>
         <div className="mt-auto">
           <p className="font-mono text-[10px] tracking-[0.2em] text-frost/60">GG SCORE</p>
-          <p className="num glow-pink text-[84px] leading-[0.9] tracking-tighter text-pink">{score != null ? Math.round(score) : "—"}</p>
+          {score != null ? (
+            <>
+              <p className="num glow-pink text-[84px] leading-[0.9] tracking-tighter text-pink">{Math.round(score)}</p>
+              {provisional && <p className="mt-1 font-mono text-[10px] font-bold tracking-[0.2em] text-cyan uppercase">Provisional · beta</p>}
+            </>
+          ) : (
+            <Unranked variant="card" mine={mine} steamLinked={steamLinked} className="mt-2" />
+          )}
           <div className="mt-3 grid grid-cols-3 border-t border-frost/15 pt-3">
-            {[
-              ["Rank", rank ? `#${rank}` : "—"],
-              ["Top", percentile != null ? `${(100 - percentile).toFixed(1)}%` : "—"],
-              ["gg", String(gg)],
-            ].map(([k, v]) => (
+            {(
+              [
+                ["Rank", rank ? `#${rank}` : null],
+                ["Top", percentile != null ? `${(100 - percentile).toFixed(1)}%` : null],
+                ["gg", String(gg)],
+              ] as const
+            ).map(([k, v]) => (
               <div key={k}>
                 <p className="font-mono text-[9px] tracking-[0.2em] text-frost/55 uppercase">{k}</p>
-                <p className="num text-base text-frost">{v}</p>
+                <p className="num text-base text-frost">{v ?? <SealedValue className="w-10" />}</p>
               </div>
             ))}
           </div>

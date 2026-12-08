@@ -119,7 +119,7 @@ export function AuthScene({ className = "" }: { className?: string }) {
     // --- Sizing: frame the scene to the host box ---
     const resize = () => {
       const w = host.clientWidth || 1;
-      const h = host.clientHeight || 1;
+      const h = Math.min(host.clientHeight || 1, 4096);
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       // Pull back on narrow screens so the shapes stay in frame.
@@ -181,5 +181,14 @@ export function AuthScene({ className = "" }: { className?: string }) {
     };
   }, []);
 
-  return <div ref={hostRef} className={`pointer-events-none [&>canvas]:block [&>canvas]:size-full ${className}`} />;
+  // The canvas is absolutely positioned inside a clipped host: its pixel size can never feed back into
+  // the host's height (that loop once grew it to 67M px on iPhone and covered the sign-up button), and
+  // it never takes a tap.
+  return (
+    <div
+      ref={hostRef}
+      aria-hidden
+      className={`pointer-events-none relative overflow-hidden [&>canvas]:pointer-events-none [&>canvas]:absolute [&>canvas]:inset-0 [&>canvas]:block [&>canvas]:size-full ${className}`}
+    />
+  );
 }

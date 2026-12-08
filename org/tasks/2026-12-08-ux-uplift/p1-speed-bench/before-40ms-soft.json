@@ -1,0 +1,25 @@
+{
+ "label": "before-40ms-soft",
+ "hard": {
+  "desktop": {},
+  "iphone14": {}
+ },
+ "soft": {
+  "/gps": {
+   "feedback": 144,
+   "content": 151
+  },
+  "/search": {
+   "feedback": 150,
+   "content": 153
+  },
+  "/pings": {
+   "feedback": 123,
+   "content": 129
+  },
+  "/locker": {
+   "feedback": 121,
+   "content": 125
+  }
+ }
+}

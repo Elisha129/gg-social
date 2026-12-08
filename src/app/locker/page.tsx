@@ -3,6 +3,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CosmeticSwatch, RarityTag } from "@/components/Cosmetics";
 import { PlayerCard } from "@/components/PlayerCard";
+import { EmptyState } from "@/components/EmptyState";
+import { PageTitle } from "@/components/PageTitle";
+import { DropTip } from "@/components/Tips";
 import {
   COSMETIC_COLUMNS,
   RARITY_NAMES,
@@ -13,7 +16,7 @@ import {
   type Loadout,
   type Slot,
 } from "@/lib/cosmetics";
-import { getDropProgress, getScores } from "@/lib/data";
+import { getDropProgress, getScores, scoreOrProvisional } from "@/lib/data";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
 import { DropReveal } from "./DropReveal";
@@ -21,7 +24,7 @@ import { EquipButton } from "./LockerButtons";
 
 export const metadata: Metadata = { title: "Locker" };
 
-type Owned = { cosmetic_id: number; unlocked_at: string; seen: boolean };
+type Owned = { cosmetic_id: number; unlocked_at: string; seen: boolean; source: string | null };
 
 export default async function LockerPage({ searchParams }: PageProps<"/locker">) {
   const me = await getUserId();
@@ -31,9 +34,9 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
   const supabase = await createClient();
 
   const [{ data: profile }, catalogue, owned, loadoutRows, drop, scores] = await Promise.all([
-    supabase.from("profiles").select("id, username, display_name, avatar_url, is_verified").eq("id", me).maybeSingle<ProfileLite>(),
+    supabase.from("profiles").select("id, username, display_name, avatar_url, is_verified, steam_id64").eq("id", me).maybeSingle<ProfileLite & { steam_id64: string | null }>(),
     supabase.from("cosmetics").select(`${COSMETIC_COLUMNS}, active`).order("id"),
-    supabase.from("player_cosmetics").select("cosmetic_id, unlocked_at, seen").eq("profile_id", me).order("unlocked_at"),
+    supabase.from("player_cosmetics").select("cosmetic_id, unlocked_at, seen, source").eq("profile_id", me).order("unlocked_at"),
     supabase.from("profile_loadout").select("slot, cosmetic_id").eq("profile_id", me),
     getDropProgress(supabase, me),
     getScores(supabase),
@@ -42,6 +45,8 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
 
   const ownedRows = (owned.data ?? []) as Owned[];
   const ownedIds = new Set(ownedRows.map((o) => o.cosmetic_id));
+  // The Welcome Cap from Player Setup is a one-time reward, not a drop: label it apart (product proposal section 11).
+  const setupIds = new Set(ownedRows.filter((o) => o.source === "setup").map((o) => o.cosmetic_id));
   // Retired items stay visible only to players who own them.
   const items = ((catalogue.data ?? []) as (Cosmetic & { active: boolean })[]).filter((c) => c.active || ownedIds.has(c.id));
   const byId = new Map<number, Cosmetic>(items.map((c) => [c.id, c]));
@@ -52,7 +57,7 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
     if (c) loadout[c.slot] = c;
   }
   const unseen = ownedRows.filter((o) => !o.seen).map((o) => byId.get(o.cosmetic_id)).filter((c): c is Cosmetic => Boolean(c));
-  const score = scores.get(me);
+  const score = await scoreOrProvisional(supabase, scores, me);
   const ranked = [...scores.entries()].sort((a, b) => b[1].score - a[1].score);
   const rank = ranked.findIndex(([id]) => id === me) + 1 || null;
   const rarityRank = (c: Cosmetic) => RARITY_ORDER.indexOf(c.rarity_id);
@@ -63,14 +68,13 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
       <DropReveal drops={unseen} />
 
       <section className="reveal">
-        <p className="eyebrow">Drops · cosmetics</p>
-        <h1 className="type-poster mt-2 text-[64px] sm:text-[96px]">Locker</h1>
-        <p className="mt-3 max-w-prose text-muted">
+        <PageTitle eyebrow="Drops · cosmetics">Locker</PageTitle>
+        <p className="mt-2 max-w-prose text-sm text-muted sm:mt-3 sm:text-base">
           Every {drop.per} gg you receive from other players drops a random cosmetic. Equip one per slot; it shows on your profile and player card.
         </p>
       </section>
 
-      <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="mt-5 grid gap-10 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-10">
           {/* Progress to the next drop */}
           <section data-spot className="glass rounded-[28px] p-5 sm:p-6">
@@ -81,6 +85,7 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
                   <span className="num text-5xl leading-none">{drop.left}</span>
                   <span className="ml-2 text-muted">gg to go</span>
                 </p>
+                <DropTip into={drop.into} per={drop.per} />
               </div>
               <div className="text-right">
                 <p className="eyebrow">Collected</p>
@@ -121,6 +126,16 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
             </p>
           </section>
 
+          {ownedCount === 0 && items.length > 0 && (
+            <EmptyState
+              compact
+              icon="drop"
+              title="No drops yet."
+              body={`Every ${drop.per} gg other players give your posts drops a random cosmetic. Post to start earning.`}
+              action={{ href: "/create?type=post", label: "Write a post" }}
+            />
+          )}
+
           {/* Slot filter */}
           <nav aria-label="Slots" className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0">
             {[{ id: null, label: "All" }, ...SLOTS].map((s) => {
@@ -139,7 +154,7 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
           </nav>
 
           {items.length === 0 ? (
-            <p className="panel text-muted">The catalogue is not set up yet. Run the database migrations to add the cosmetics.</p>
+            <EmptyState icon="drop" title="The locker is being stocked." body="Cosmetics aren't set up yet. Check back soon." action={{ href: "/feed", label: "Back to feed" }} />
           ) : (
             SLOTS.filter((s) => !filter || s.id === filter).map((slot) => {
               const list = items
@@ -173,7 +188,14 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
                             <CosmeticSwatch item={c} sample={profile.display_name.charAt(0).toUpperCase() || "G"} />
                           </div>
                           <div className="min-w-0 px-1">
-                            <RarityTag rarity={c.rarity_id} />
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <RarityTag rarity={c.rarity_id} />
+                              {setupIds.has(c.id) && (
+                                <span className="rounded-full bg-cyan/10 px-2 py-0.5 font-mono text-[9px] font-bold tracking-[0.16em] text-cyan uppercase ring-1 ring-cyan/40">
+                                  Setup reward
+                                </span>
+                              )}
+                            </span>
                             <p className="mt-1 truncate font-bold">{c.name}</p>
                           </div>
                           {has ? (
@@ -207,12 +229,15 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
               type={score?.player_type ?? null}
               gg={drop.total}
               loadout={loadout}
+              mine
+              steamLinked={Boolean(profile.steam_id64)}
+              provisional={score?.provisional}
             />
             <ul className="mt-8 space-y-1.5 text-sm">
               {SLOTS.map((s) => (
                 <li key={s.id} className="flex items-center justify-between gap-3 border-b border-line/60 pb-1.5">
                   <span className="text-muted">{s.label}</span>
-                  <span className="truncate font-bold">{loadout[s.id]?.name ?? "—"}</span>
+                  {loadout[s.id] ? <span className="truncate font-bold">{loadout[s.id]!.name}</span> : <span className="font-mono text-[11px] tracking-[0.14em] text-muted uppercase">Empty slot</span>}
                 </li>
               ))}
             </ul>

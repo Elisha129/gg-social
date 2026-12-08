@@ -31,9 +31,21 @@ test("signup page shows the form", async ({ page }) => {
   const res = await page.goto("/signup");
   expect(res?.status()).toBe(200);
   await expect(page).toHaveTitle(/Sign up/);
-  for (const name of ["display_name", "username", "email", "password"]) {
+  // UX uplift P1: email, password, birth month/year (13+) and one Terms + Guidelines checkbox.
+  // The G TOKEN and display name moved to /setup.
+  for (const name of ["email", "password", "accept"]) {
     await expect(page.locator(`input[name="${name}"]`)).toBeVisible();
   }
+  for (const name of ["birth_month", "birth_year"]) {
+    await expect(page.locator(`select[name="${name}"]`)).toBeVisible();
+  }
+});
+
+test("login offers a password reset", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL(/\/login\/forgot/);
+  await expect(page.locator('input[name="email"]')).toBeVisible();
 });
 
 test("unknown page returns the 404 screen", async ({ page }) => {

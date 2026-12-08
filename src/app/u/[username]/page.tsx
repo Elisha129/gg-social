@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { BottleCap, monogram } from "@/components/BottleCap";
 import { Badge, BackgroundLayer, EffectLayer, Frame, nameStyle } from "@/components/Cosmetics";
 import { CountUp } from "@/components/CountUp";
 import { AllyButton } from "@/components/AllyButton";
+import { FinishCard } from "@/components/FinishCard";
 import { FollowButton } from "@/components/FollowButton";
 import { ReportButton } from "@/components/ReportButton";
 import { OnAirPlayer } from "@/components/OnAir";
@@ -15,12 +18,16 @@ import { PostCard } from "@/components/PostCard";
 import { ScoreRing } from "@/components/ScoreRing";
 import { Sparkline } from "@/components/Sparkline";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { EmptyState } from "@/components/EmptyState";
+import { DropTip, PlayerTypeTip, ProTip, SocialTip } from "@/components/Tips";
+import { RankCta, Unranked } from "@/components/Unranked";
 import { NextGamePick } from "@/components/NextGamePick";
 import { SkillBreakdown } from "@/components/SkillBreakdown";
 import { getNextPicks, getOverallDetail, getPlayerGameScores } from "@/lib/skill";
-import { getDropProgress, getScores, hydratePosts } from "@/lib/data";
+import { getDropProgress, getScores, hydratePosts, scoreOrProvisional } from "@/lib/data";
 import { compact } from "@/lib/format";
 import { getLoadout } from "@/lib/loadout";
+import { unoptimized } from "@/lib/img";
 import { isOnAir } from "@/lib/onair";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost, Profile } from "@/lib/types";
@@ -86,11 +93,15 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const loadout = await loadoutP;
   const nameLook = nameStyle(loadout.name_color);
   const postViews = await hydratePosts(supabase, (posts.data ?? []) as FeedPost[], me);
-  const score = scores.get(profile.id);
+  const score = await scoreOrProvisional(supabase, scores, profile.id);
   const ranked = [...scores.entries()].sort((a, b) => b[1].score - a[1].score);
   const rank = ranked.findIndex(([id]) => id === profile.id) + 1 || null;
   const typeLabel = score?.player_type === "skilled" ? "Skilled" : score?.player_type === "persistent" ? "Persistent" : null;
-  const mainGame = favList[0]?.name ?? playList[0]?.name ?? profile.username;
+  // Main game from Player Setup (0010) first, then the old fallbacks.
+  const mainId = (profile as { main_game_id?: number | null }).main_game_id;
+  const mainName = [...favList, ...playList].find((g) => g.id === mainId)?.name ?? favList[0]?.name ?? playList[0]?.name ?? null;
+  // Banner art still needs a seed; the "Main" chip only ever names a real game.
+  const mainGame = mainName ?? profile.username;
 
   const ids = (myPostIds.data ?? []).map((p) => p.id);
   const { data: likeRows } = ids.length ? await supabase.from("post_likes").select("created_at").in("post_id", ids).neq("profile_id", profile.id) : { data: [] };
@@ -98,7 +109,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
 
   const action = isMe ? (
     <Link href="/settings" className="press inline-flex h-11 items-center justify-center rounded-full bg-frost/10 px-6 font-display text-sm font-black tracking-[0.1em] uppercase ring-1 ring-frost/20 backdrop-blur-md hover:bg-frost/15">
-      Edit profile
+      Edit card
     </Link>
   ) : me ? (
     <div className="flex gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
@@ -107,6 +118,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       <ReportButton type="profile" id={profile.id} variant="pill" />
     </div>
   ) : null;
+  const steamLinked = Boolean(profile.steam_id64);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -120,10 +132,22 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         <p aria-hidden className="type-outline absolute -right-4 -bottom-6 text-[140px] whitespace-nowrap select-none sm:text-[240px]">
           {profile.username}
         </p>
-        <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-void/50 px-3 py-1.5 backdrop-blur-md sm:top-6 sm:left-6">
-          <span className="live-dot size-1.5 rounded-full bg-cyan" />
-          <span className="font-mono text-[10px] tracking-[0.2em] text-frost/85 uppercase">Main · {mainGame}</span>
-        </div>
+        {mainName ? (
+          <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-void/50 px-3 py-1.5 backdrop-blur-md sm:top-6 sm:left-6">
+            <span className="live-dot size-1.5 rounded-full bg-cyan" />
+            <span className="font-mono text-[10px] tracking-[0.2em] text-frost/85 uppercase">Main · {mainName}</span>
+          </div>
+        ) : (
+          isMe && (
+            <Link
+              href={`/setup?step=games&next=/u/${profile.username}`}
+              className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-void/50 px-3 py-1.5 font-mono text-[10px] tracking-[0.2em] text-frost/85 uppercase ring-1 ring-cyan/40 backdrop-blur-md hover:text-frost sm:top-6 sm:left-6"
+            >
+              <span className="size-1.5 rounded-full bg-cyan" />
+              Pick your main →
+            </Link>
+          )
+        )}
       </section>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -131,9 +155,14 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
           {/* Identity */}
           <section className="relative -mt-12 flex flex-wrap items-end gap-x-5 gap-y-4 px-1 sm:-mt-20 sm:px-6">
             <div className="relative">
-              <Frame frame={loadout.frame}>
-                <Avatar profile={profile} size="2xl" ring={loadout.frame ? undefined : "story"} />
-              </Frame>
+              {/* Same name as the tapped feed avatar: it morphs into this slot. */}
+              <ViewTransition name={`avatar-${profile.username}`} share="morph" default="none">
+                <span className="block rounded-full">
+                  <Frame frame={loadout.frame}>
+                    <Avatar profile={profile} size="2xl" ring={loadout.frame ? undefined : "story"} />
+                  </Frame>
+                </span>
+              </ViewTransition>
               {onAir && <span className="onair-tag absolute -bottom-1 left-1/2 -translate-x-1/2">On air</span>}
             </div>
             <div className="min-w-0 flex-1 pb-2 sm:basis-[22rem]">
@@ -151,6 +180,18 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             </div>
             <div className="w-full sm:w-auto sm:pb-3 [&>*]:w-full sm:[&>*]:w-auto">{action}</div>
           </section>
+          {(me && !isMe) || profile.is_verified ? (
+            <div className="px-1 sm:px-6">
+              {me && !isMe && <SocialTip />}
+              {profile.is_verified && <ProTip />}
+            </div>
+          ) : null}
+
+          {isMe && (
+            <div className="mt-8">
+              <FinishCard supabase={supabase} next={`/u/${profile.username}`} />
+            </div>
+          )}
 
           {onAir && (
             <div className="mt-8">
@@ -170,8 +211,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
               <ScoreRing score={score?.score ?? null} percentile={score?.percentile ?? null}>
                 <p className="font-mono text-[10px] tracking-[0.24em] text-muted">GG SCORE</p>
                 {/* GG Pink: the hero number on this screen */}
-                {score ? <CountUp value={Math.round(score.score)} className="num glow-pink block text-7xl leading-none tracking-tighter text-pink" /> : <span className="num block text-7xl text-muted">—</span>}
+                {score ? <CountUp value={Math.round(score.score)} className="num glow-pink block text-7xl leading-none tracking-tighter text-pink" /> : <Unranked variant="ring" mine={isMe} steamLinked={steamLinked} />}
                 {score?.percentile != null && <p className="num mt-1 text-xs text-cyan">TOP {(100 - score.percentile).toFixed(1)}%</p>}
+                {score?.provisional && <p className="mt-1 font-mono text-[10px] font-bold tracking-[0.2em] text-cyan uppercase">Provisional · beta</p>}
               </ScoreRing>
               {typeLabel && (
                 <p className="-mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-[10px] font-bold tracking-[0.2em] text-cyan uppercase ring-1 ring-cyan/50">
@@ -179,7 +221,17 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                   {typeLabel} player
                 </p>
               )}
-              {!score && <p className="text-center text-xs text-muted">Link Steam to get ranked.</p>}
+              {typeLabel && <PlayerTypeTip />}
+              {!score && isMe && (
+                <div className="-mt-2">
+                  <RankCta steamLinked={steamLinked} />
+                </div>
+              )}
+              {score?.provisional && isMe && !steamLinked && (
+                <Link href="/settings#steam-h" className="text-xs font-bold text-cyan underline-offset-4 hover:underline">
+                  Link Steam for a measured score
+                </Link>
+              )}
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div data-spot className="glass col-span-3 flex items-end justify-between gap-4 rounded-[28px] p-5">
@@ -223,6 +275,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
               </Link>
             </section>
           )}
+          {isMe && <DropTip into={drop.into} per={drop.per} />}
 
           {/* Rotation shelf */}
           <section className="mt-12">
@@ -239,7 +292,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             </div>
             {typeLabel || platformList.length || favList.length || playList.length ? (
               <div className="relative mt-5">
-                <ul className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pt-2 pb-6 sm:mx-0 sm:flex-wrap sm:px-2">
+                <ul tabIndex={0} aria-label="Rotation shelf" className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto rounded-2xl px-4 pt-2 pb-6 focus-visible:outline-2 focus-visible:outline-cyan sm:mx-0 sm:flex-wrap sm:px-2">
                   {typeLabel && <BottleCap tone="type" mark={typeLabel === "Skilled" ? "SK" : "PS"} label={typeLabel} sub="player type" />}
                   {platformList.map((p) => (
                     <BottleCap key={p.platforms!.id} tone="platform" mark={monogram(p.platforms!.name)} label={p.platforms!.name} sub={p.handle ?? undefined} />
@@ -277,6 +330,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                 <Link
                   key={t}
                   href={t === "posts" ? `/u/${profile.username}` : `/u/${profile.username}?tab=gps`}
+                  transitionTypes={["tab"]}
                   role="tab"
                   aria-selected={tab === t}
                   className={`press rounded-full px-5 py-2 font-display text-sm font-black tracking-[0.1em] uppercase ${tab === t ? "bg-frost text-void" : "text-muted hover:text-frost"}`}
@@ -285,37 +339,58 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                 </Link>
               ))}
             </div>
-            {postViews.length === 0 ? (
-              <p className="py-12 text-center text-muted">{tab === "gps" ? "No GP's yet." : "No posts yet."}</p>
-            ) : tab === "gps" ? (
-              <ul className="grid grid-cols-3 gap-2">
-                {postViews.map((g, i) => (
-                  <li key={g.id} className="reveal" style={{ ["--i" as string]: i }}>
-                    <Link href={`/post/${g.id}`} className="group relative block aspect-[9/16] overflow-hidden rounded-2xl bg-surface">
-                      {(g.thumbnail_url || g.media_type === "image") && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={(g.thumbnail_url ?? g.media_url)!} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                      )}
-                      <span className="absolute inset-0 bg-gradient-to-t from-void/80 via-transparent" />
-                      <span className="num absolute bottom-2 left-2.5 text-xs">▶ {compact(g.view_count)}</span>
-                      <span className="num absolute right-2.5 bottom-2 text-xs text-pink">gg {compact(g.like_count)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="space-y-3">
-                {postViews.map((p, i) => (
-                  <PostCard key={p.id} post={p} myId={me} index={i} />
-                ))}
+            <ViewTransition key={tab} name="profile-content" enter={{ tab: "tab-swap", default: "none" }} exit={{ tab: "tab-swap", default: "none" }} share={{ tab: "tab-swap", default: "none" }} default="none">
+              <div>
+                {postViews.length === 0 ? (
+                  tab === "gps" ? (
+                    isMe ? (
+                      <EmptyState icon="gp" title="No GP's yet." body="Clips up to 60 seconds. Show your best play." action={{ href: "/create?type=gp", label: "Post a GP" }} />
+                    ) : (
+                      <EmptyState icon="gp" title="No GP's yet." body={`${profile.display_name} hasn't posted a clip yet.`} action={{ href: "/gps", label: "Watch GP's" }} />
+                    )
+                  ) : isMe ? (
+                    <EmptyState icon="post" title="No posts yet." body="Your first post starts your gg count. 25 gg drops a cosmetic." action={{ href: "/create?type=post", label: "Write a post" }} />
+                  ) : (
+                    <EmptyState icon="post" title="No posts yet." body={`${profile.display_name} hasn't posted yet.`} action={{ href: "/feed", label: "Browse the feed" }} />
+                  )
+                ) : tab === "gps" ? (
+                  <ul className="grid grid-cols-3 gap-2">
+                    {postViews.map((g, i) => (
+                      <li key={g.id} className="reveal" style={{ ["--i" as string]: i }}>
+                        <Link href={`/post/${g.id}`} className="group relative block aspect-[9/16] overflow-hidden rounded-2xl bg-surface">
+                          {(g.thumbnail_url || g.media_type === "image") && (
+                            <Image
+                              src={(g.thumbnail_url ?? g.media_url)!}
+                              alt=""
+                              fill
+                              sizes="(min-width: 1152px) 260px, (min-width: 1024px) 22vw, 33vw"
+                              loading={i < 6 ? "eager" : "lazy"}
+                              unoptimized={unoptimized((g.thumbnail_url ?? g.media_url)!)}
+                              className="object-cover transition-transform duration-500 group-hover:scale-105"
+                            />
+                          )}
+                          <span className="absolute inset-0 bg-gradient-to-t from-void/80 via-transparent" />
+                          <span className="num absolute bottom-2 left-2.5 text-xs">▶ {compact(g.view_count)}</span>
+                          <span className="num absolute right-2.5 bottom-2 text-xs text-pink">gg {compact(g.like_count)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="space-y-3">
+                    {postViews.map((p, i) => (
+                      <PostCard key={p.id} post={p} myId={me} index={i} />
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
+            </ViewTransition>
           </section>
         </div>
 
         <div className="hidden pt-10 lg:block">
           <div className="sticky top-24">
-            <PlayerCard profile={profile} score={score?.score ?? null} percentile={score?.percentile ?? null} rank={rank} type={score?.player_type ?? null} gg={drop.total} loadout={loadout} />
+            <PlayerCard profile={profile} score={score?.score ?? null} percentile={score?.percentile ?? null} rank={rank} type={score?.player_type ?? null} gg={drop.total} loadout={loadout} mine={isMe} steamLinked={steamLinked} provisional={score?.provisional} />
             <p className="mt-8 text-center font-mono text-[10px] tracking-[0.2em] text-muted uppercase">Move your cursor over the card</p>
           </div>
         </div>

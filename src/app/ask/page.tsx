@@ -8,6 +8,8 @@ import { getExperts } from "@/lib/skill";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
 import { AskForm } from "./AskForm";
+import { EmptyState } from "@/components/EmptyState";
+import { PageTitle } from "@/components/PageTitle";
 
 export const metadata: Metadata = { title: "Ask an Expert" };
 
@@ -44,16 +46,15 @@ export default async function AskPage({ searchParams }: PageProps<"/ask">) {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <p className="eyebrow">Ask an Expert</p>
-      <h1 className="type-poster mt-2 text-8xl sm:text-[140px]">
-        Ask <span className="text-holo">the best.</span>
-      </h1>
-      <p className="mt-3 max-w-prose text-muted">
+      <PageTitle eyebrow="Ask an Expert" accent="the best.">
+        Ask
+      </PageTitle>
+      <p className="mt-2 max-w-prose text-sm text-muted sm:mt-3 sm:text-base">
         Experts are the top 3 or top 10% by GG score in that game, and players with a PRO tag. Their answers are marked.
       </p>
 
       {me && (
-        <section data-spot className="glass mt-8 rounded-[28px] p-6 sm:p-8">
+        <section id="ask" data-spot className="glass mt-5 scroll-mt-20 rounded-[28px] p-5 sm:mt-8 sm:p-8">
           <AskForm games={(games ?? []) as { id: number; name: string }[]} gameId={gameId} />
         </section>
       )}
@@ -75,10 +76,13 @@ export default async function AskPage({ searchParams }: PageProps<"/ask">) {
       </nav>
 
       {questions.length === 0 ? (
-        <div className="py-16 text-center">
-          <p className="type-title text-4xl">No questions yet.</p>
-          <p className="mt-2 text-muted">Be the first to ask.</p>
-        </div>
+        <EmptyState
+          className="mt-4"
+          icon="ask"
+          title="No questions yet."
+          body="Ask the first one. The best players of that game answer, and their answers are marked."
+          action={me ? { href: "#ask", label: "Ask a question" } : { href: "/login?next=/ask", label: "Log in to ask" }}
+        />
       ) : (
         <ul className="mt-4 space-y-3">
           {questions.map((q, i) => {

@@ -39,7 +39,7 @@ export default async function PostPage({ params }: PageProps<"/post/[id]">) {
       </Link>
       <PostCard post={post} myId={me} linkToPost={false} />
       <section className="space-y-3">
-        <h2 className="cap">Comments</h2>
+        <h2 className="cap">Replies</h2>
         {comments.map((c) => (
           <div key={c.id} className="flex gap-3 border-s-2 border-line ps-4">
             <Link href={c.author ? `/u/${c.author.username}` : "#"}>
@@ -66,7 +66,7 @@ export default async function PostPage({ params }: PageProps<"/post/[id]">) {
             </div>
           </div>
         ))}
-        {comments.length === 0 && <p className="text-sm text-muted">No comments yet.</p>}
+        {comments.length === 0 && <p className="text-sm text-muted">No replies yet. Start the thread.</p>}
         <CommentForm postId={id} />
       </section>
     </div>

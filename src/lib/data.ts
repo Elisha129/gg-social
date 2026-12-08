@@ -121,9 +121,63 @@ export async function getScores(supabase: SupabaseClient, ids?: string[]) {
   return map;
 }
 
+/**
+ * A player's best Provisional score (setup self-placement, migration 0010 provisional_card), used only when
+ * they have no measured score. Display only: never in ranks, percentiles or research. Signed-in viewers only.
+ */
+export async function getProvisional(supabase: SupabaseClient, profileId: string) {
+  const { data, error } = await supabase.rpc("provisional_card", { target: profileId });
+  const r = !error && Array.isArray(data) ? (data[0] as { score: number; player_type: "skilled" | "persistent" | null } | undefined) : undefined;
+  return r ? { score: Number(r.score), percentile: null, player_type: r.player_type ?? null, provisional: true as const } : undefined;
+}
+
+/** Measured score first, else the Provisional one (labelled "Provisional · beta" wherever it shows). */
+export async function scoreOrProvisional(
+  supabase: SupabaseClient,
+  scores: Map<string, { score: number; percentile: number | null; player_type: "skilled" | "persistent" | null }>,
+  profileId: string,
+): Promise<{ score: number; percentile: number | null; player_type: "skilled" | "persistent" | null; provisional?: boolean } | undefined> {
+  return scores.get(profileId) ?? (await getProvisional(supabase, profileId));
+}
+
+/** Live counters are shown only when they are true and at least this big (product proposal section 7). */
+export const COUNTER_FLOOR = 5;
+
+/**
+ * Public, true numbers for the landing ticker (anyone can read scores and games).
+ * Never inflated: a counter under COUNTER_FLOOR is left out.
+ */
+export async function getPublicStats(supabase: SupabaseClient) {
+  const [scores, { count: games }] = await Promise.all([
+    getScores(supabase),
+    supabase.from("games").select("id", { count: "exact", head: true }),
+  ]);
+  const top = Math.max(0, ...[...scores.values()].map((s) => s.score));
+  return { topScore: scores.size ? Math.round(top) : null, ranked: scores.size, games: games ?? 0 };
+}
+
 /** Splits pings into the last 24 hours and earlier. */
 export function splitPings(pings: Ping[]) {
   const dayAgo = Date.now() - 86_400_000;
   const today = pings.filter((p) => new Date(p.at).getTime() > dayAgo);
   return { today, earlier: pings.slice(today.length) };
+}
+
+/**
+ * Header badge: how many pings arrived in the last 24 hours (same rule as splitPings().today).
+ * Four head-only count queries in one parallel round trip, instead of getPings()
+ * (2 sequential rounds, up to 6 queries and 200 post rows) on every page render.
+ * Capped like the old list (it used getPings(…, 30)).
+ */
+export async function countPingsToday(supabase: SupabaseClient, me: string, cap = 30): Promise<number> {
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const head = { count: "exact" as const, head: true };
+  const [likes, replies, follows, allies] = await Promise.all([
+    supabase.from("post_likes").select("post_id, posts!inner(author_id)", head).eq("posts.author_id", me).neq("profile_id", me).gt("created_at", since),
+    supabase.from("comments").select("post_id, posts!inner(author_id)", head).eq("posts.author_id", me).neq("author_id", me).gt("created_at", since),
+    supabase.from("follows").select("follower_id", head).eq("following_id", me).gt("created_at", since),
+    supabase.from("allies").select("addressee_id", head).eq("requester_id", me).eq("status", "accepted").gt("accepted_at", since),
+  ]);
+  const total = [likes, replies, follows, allies].reduce((n, r) => n + (r.error ? 0 : (r.count ?? 0)), 0);
+  return Math.min(total, cap);
 }
