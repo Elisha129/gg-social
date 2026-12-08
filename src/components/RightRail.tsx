@@ -3,6 +3,7 @@ import { compact } from "@/lib/format";
 import type { ProfileLite } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { GameArt } from "./GameArt";
+import { DropTip } from "./Tips";
 import { NextGamePick } from "./NextGamePick";
 import type { Pick } from "@/lib/skill";
 import { PlayerCard } from "./PlayerCard";
@@ -15,6 +16,7 @@ export function RightRail({
   me,
   mine,
   rank,
+  steamLinked,
   drop,
   top,
   games,
@@ -23,6 +25,7 @@ export function RightRail({
   me: ProfileLite;
   mine: Score | undefined;
   rank: number | null;
+  steamLinked?: boolean;
   drop: { total: number; per: number; into: number; left: number };
   top: { p: ProfileLite; s: Score }[];
   games: { id: number; name: string; n: number }[];
@@ -30,7 +33,7 @@ export function RightRail({
 }) {
   return (
     <aside className="sticky top-20 hidden space-y-6 self-start lg:block">
-      <PlayerCard profile={me} score={mine?.score ?? null} percentile={mine?.percentile ?? null} rank={rank} type={mine?.player_type ?? null} gg={drop.total} />
+      <PlayerCard profile={me} score={mine?.score ?? null} percentile={mine?.percentile ?? null} rank={rank} type={mine?.player_type ?? null} gg={drop.total} mine steamLinked={steamLinked} />
 
       <NextGamePick picks={picks} compact />
 
@@ -66,6 +69,7 @@ export function RightRail({
         <p className="mt-3 text-xs text-muted">
           <span className="text-frost">{drop.left} gg</span> to a random cosmetic. 1% are Legendary.
         </p>
+        <DropTip into={drop.into} per={drop.per} />
       </section>
 
       {top.length > 0 && (

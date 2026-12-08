@@ -16,6 +16,9 @@ import { PostCard } from "@/components/PostCard";
 import { ScoreRing } from "@/components/ScoreRing";
 import { Sparkline } from "@/components/Sparkline";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { EmptyState } from "@/components/EmptyState";
+import { DropTip, PlayerTypeTip, ProTip, SocialTip } from "@/components/Tips";
+import { RankCta, Unranked } from "@/components/Unranked";
 import { NextGamePick } from "@/components/NextGamePick";
 import { SkillBreakdown } from "@/components/SkillBreakdown";
 import { getNextPicks, getOverallDetail, getPlayerGameScores } from "@/lib/skill";
@@ -101,7 +104,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
 
   const action = isMe ? (
     <Link href="/settings" className="press inline-flex h-11 items-center justify-center rounded-full bg-frost/10 px-6 font-display text-sm font-black tracking-[0.1em] uppercase ring-1 ring-frost/20 backdrop-blur-md hover:bg-frost/15">
-      Edit profile
+      Edit card
     </Link>
   ) : me ? (
     <div className="flex gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
@@ -110,6 +113,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       <ReportButton type="profile" id={profile.id} variant="pill" />
     </div>
   ) : null;
+  const steamLinked = Boolean(profile.steam_id64);
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -154,6 +158,12 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             </div>
             <div className="w-full sm:w-auto sm:pb-3 [&>*]:w-full sm:[&>*]:w-auto">{action}</div>
           </section>
+          {(me && !isMe) || profile.is_verified ? (
+            <div className="px-1 sm:px-6">
+              {me && !isMe && <SocialTip />}
+              {profile.is_verified && <ProTip />}
+            </div>
+          ) : null}
 
           {isMe && (
             <div className="mt-8">
@@ -179,7 +189,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
               <ScoreRing score={score?.score ?? null} percentile={score?.percentile ?? null}>
                 <p className="font-mono text-[10px] tracking-[0.24em] text-muted">GG SCORE</p>
                 {/* GG Pink: the hero number on this screen */}
-                {score ? <CountUp value={Math.round(score.score)} className="num glow-pink block text-7xl leading-none tracking-tighter text-pink" /> : <span className="num block text-7xl text-muted">—</span>}
+                {score ? <CountUp value={Math.round(score.score)} className="num glow-pink block text-7xl leading-none tracking-tighter text-pink" /> : <Unranked variant="ring" mine={isMe} steamLinked={steamLinked} />}
                 {score?.percentile != null && <p className="num mt-1 text-xs text-cyan">TOP {(100 - score.percentile).toFixed(1)}%</p>}
               </ScoreRing>
               {typeLabel && (
@@ -188,7 +198,12 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                   {typeLabel} player
                 </p>
               )}
-              {!score && <p className="text-center text-xs text-muted">Link Steam to get ranked.</p>}
+              {typeLabel && <PlayerTypeTip />}
+              {!score && isMe && (
+                <div className="-mt-2">
+                  <RankCta steamLinked={steamLinked} />
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div data-spot className="glass col-span-3 flex items-end justify-between gap-4 rounded-[28px] p-5">
@@ -232,6 +247,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
               </Link>
             </section>
           )}
+          {isMe && <DropTip into={drop.into} per={drop.per} />}
 
           {/* Rotation shelf */}
           <section className="mt-12">
@@ -295,7 +311,17 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
               ))}
             </div>
             {postViews.length === 0 ? (
-              <p className="py-12 text-center text-muted">{tab === "gps" ? "No GP's yet." : "No posts yet."}</p>
+              tab === "gps" ? (
+                isMe ? (
+                  <EmptyState icon="gp" title="No GP's yet." body="Clips up to 60 seconds. Show your best play." action={{ href: "/create?type=gp", label: "Post a GP" }} />
+                ) : (
+                  <EmptyState icon="gp" title="No GP's yet." body={`${profile.display_name} hasn't posted a clip yet.`} action={{ href: "/gps", label: "Watch GP's" }} />
+                )
+              ) : isMe ? (
+                <EmptyState icon="post" title="No posts yet." body="Your first post starts your gg count. 25 gg drops a cosmetic." action={{ href: "/create?type=post", label: "Write a post" }} />
+              ) : (
+                <EmptyState icon="post" title="No posts yet." body={`${profile.display_name} hasn't posted yet.`} action={{ href: "/feed", label: "Browse the feed" }} />
+              )
             ) : tab === "gps" ? (
               <ul className="grid grid-cols-3 gap-2">
                 {postViews.map((g, i) => (
@@ -324,7 +350,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
 
         <div className="hidden pt-10 lg:block">
           <div className="sticky top-24">
-            <PlayerCard profile={profile} score={score?.score ?? null} percentile={score?.percentile ?? null} rank={rank} type={score?.player_type ?? null} gg={drop.total} loadout={loadout} />
+            <PlayerCard profile={profile} score={score?.score ?? null} percentile={score?.percentile ?? null} rank={rank} type={score?.player_type ?? null} gg={drop.total} loadout={loadout} mine={isMe} steamLinked={steamLinked} />
             <p className="mt-8 text-center font-mono text-[10px] tracking-[0.2em] text-muted uppercase">Move your cursor over the card</p>
           </div>
         </div>

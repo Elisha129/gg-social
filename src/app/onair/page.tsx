@@ -31,7 +31,7 @@ export default async function OnAirPage() {
         <span className="live-dot size-2 rounded-full bg-pink shadow-[0_0_12px_#ff2e88]" />
         {live.length ? `${live.length} live now` : "Live streams"}
       </p>
-      <h1 className="type-poster mt-2 text-8xl sm:text-[140px]">
+      <h1 className="type-poster mt-1.5 text-[44px] sm:mt-2 sm:text-[112px]">
         On <span className="text-holo">air.</span>
       </h1>
 

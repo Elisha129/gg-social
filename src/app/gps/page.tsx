@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { GameArt } from "@/components/GameArt";
 import { GpPlayer } from "@/components/GpPlayer";
+import { EmptyState } from "@/components/EmptyState";
 import { LikeButton } from "@/components/LikeButton";
 import { ReportButton } from "@/components/ReportButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -47,10 +48,23 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
 
       {gps.length === 0 ? (
         <div className="grid h-full place-items-center px-6 text-center">
-          <div>
-            <p className="type-title text-5xl">No GP&apos;s yet.</p>
-            <p className="mt-2 text-muted">Clips from the games you play land here.</p>
-          </div>
+          {tab === "following" ? (
+            <EmptyState
+              className="w-full max-w-md"
+              icon="gp"
+              title="No GP's from your follows."
+              body="Follow players to see their clips here, or watch everything in For you."
+              action={{ href: "/gps", label: "Watch For you" }}
+            />
+          ) : (
+            <EmptyState
+              className="w-full max-w-md"
+              icon="gp"
+              title="No GP's yet."
+              body="Clips up to 60 seconds from the games you play land here. Be the first."
+              action={{ href: "/create?type=gp", label: "Post a GP" }}
+            />
+          )}
         </div>
       ) : (
         <div className="no-scrollbar h-full snap-y snap-mandatory overflow-y-auto">

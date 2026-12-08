@@ -21,7 +21,7 @@ export default async function StoryPage({ params }: PageProps<"/stories/[usernam
 
   if (!author || stories.length === 0) {
     return (
-      <div className="fixed inset-0 z-50 grid place-items-center bg-void px-6 text-center">
+      <div data-fullscreen className="fixed inset-0 z-50 grid place-items-center bg-void px-6 text-center">
         <div>
           <p className="type-title text-5xl">No live story.</p>
           <p className="mt-2 text-muted">Stories disappear after 24 hours.</p>

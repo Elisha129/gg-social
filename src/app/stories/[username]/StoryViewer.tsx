@@ -167,7 +167,7 @@ export function StoryViewer({
   if (!story) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-center bg-void" role="dialog" aria-modal="true" aria-label={`${author.display_name}'s story`}>
+    <div data-fullscreen className="fixed inset-0 z-50 flex justify-center bg-void" role="dialog" aria-modal="true" aria-label={`${author.display_name}'s story`}>
       {/* blurred backdrop on wide screens */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
