@@ -11,6 +11,12 @@
   --color-pink: #ff2e88;   /* logo + one key number per screen only */
   --color-cyan: #19e6ff;   /* data */
   --color-violet: #8b3dff; /* light / grid only */
+  --color-raised: #221c3d;  /* L2: hover rows, menus */
+  --color-press: #2a2349;   /* L3: pressed, popovers */
+  --color-line-hi: #3a3268; /* hovered hairline */
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-std: cubic-bezier(0.2, 0, 0, 1);
 
   --font-display: var(--font-saira), var(--font-rubik), system-ui, sans-serif;
   --font-sans: var(--font-saira), var(--font-rubik), system-ui, sans-serif;
@@ -30,10 +36,33 @@ body {
   color: var(--color-frost);
   font-family: var(--font-sans);
   background-color: var(--color-void);
+}
+
+/* v4 atmosphere: fixed aurora + fading purple grid + film grain. Sits behind everything. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(60vw 50vh at 8% -10%, rgb(139 61 255 / 0.28), transparent 70%),
+    radial-gradient(50vw 45vh at 105% 15%, rgb(255 46 136 / 0.16), transparent 70%),
+    radial-gradient(60vw 50vh at 60% 115%, rgb(25 230 255 / 0.10), transparent 70%),
+    var(--color-void);
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image:
-    linear-gradient(rgb(139 61 255 / 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(139 61 255 / 0.07) 1px, transparent 1px);
-  background-size: 56px 56px;
+    linear-gradient(rgb(139 61 255 / 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(139 61 255 / 0.09) 1px, transparent 1px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 56px 56px, 56px 56px, 160px 160px;
+  mask-image: radial-gradient(120% 80% at 50% 0%, black 30%, transparent 85%);
 }
 
 :focus-visible {
@@ -59,14 +88,18 @@ body {
 }
 
 @utility btn {
-  @apply cut-sm inline-flex min-h-11 whitespace-nowrap cursor-pointer items-center justify-center gap-2 px-5 font-display text-base font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  @apply press inline-flex min-h-12 whitespace-nowrap cursor-pointer items-center justify-center gap-2 rounded-full px-6 font-display text-sm font-black tracking-[0.1em] uppercase transition-[transform,box-shadow,background-color] disabled:cursor-not-allowed disabled:opacity-50;
 }
+/* v4: the one loud button. Pink to violet, lit from below. */
 @utility btn-primary {
-  @apply btn bg-frost text-void hover:bg-white;
+  @apply btn text-white;
+  background: linear-gradient(135deg, #ff2e88, #b07bff);
+  box-shadow: 0 10px 30px -8px rgb(255 46 136 / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.25);
+  &:hover { box-shadow: 0 14px 40px -6px rgb(255 46 136 / 0.85), inset 0 1px 0 rgb(255 255 255 / 0.3); }
 }
 @utility btn-ghost {
-  @apply btn bg-surface text-frost hover:bg-line;
-  box-shadow: inset 0 0 0 1.5px var(--color-line);
+  @apply btn bg-frost/10 text-frost backdrop-blur-md hover:bg-frost/15;
+  box-shadow: inset 0 0 0 1px rgb(244 242 255 / 0.2);
 }
 @utility btn-sm {
   @apply min-h-9 px-3 text-sm;
@@ -107,10 +140,265 @@ body {
 
 /* Underline field: no box, a line that lights up cyan on focus. */
 @utility field-line {
-  @apply min-h-12 w-full border-0 border-b border-line bg-transparent px-0 py-2.5 text-lg text-frost placeholder:text-muted/60 transition-colors;
+  @apply min-h-13 w-full rounded-2xl border-0 bg-abyss/60 px-4 py-3 text-lg text-frost placeholder:text-muted/60 transition-shadow backdrop-blur-md;
+  box-shadow: inset 0 0 0 1px var(--color-line-hi);
   &:focus {
     outline: none;
-    border-color: var(--color-cyan);
-    box-shadow: 0 1px 0 0 var(--color-cyan);
+    box-shadow: inset 0 0 0 1.5px var(--color-cyan), 0 0 0 4px rgb(25 230 255 / 0.15), 0 0 24px -4px rgb(25 230 255 / 0.5);
   }
+}
+
+/* ---------------------------------------------------------------------------
+   v3 design layer: premium minimal + bold condensed type.
+   Elevation by lightness steps and 1px hairlines, never shadows or glow.
+   --------------------------------------------------------------------------- */
+
+/* Section / screen titles: condensed 900 caps. */
+@utility type-title {
+  @apply font-display font-black uppercase;
+  font-stretch: 72%;
+  letter-spacing: -0.005em;
+  line-height: 0.92;
+}
+
+/* Small mono eyebrow label above a block. */
+@utility eyebrow {
+  @apply font-mono text-[11px] font-bold uppercase text-muted;
+  letter-spacing: 0.14em;
+}
+
+/* Hairline-separated list rows (feed, leaderboard). */
+@utility hair {
+  border-bottom: 1px solid var(--color-line);
+}
+
+/* Flat surface card with a 45° cut, hairline border. */
+@utility card {
+  @apply cut bg-surface/60;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+/* Round avatar ring used by stories: Cyan unseen, Line seen. */
+@utility ring-story {
+  box-shadow: 0 0 0 2px var(--color-void), 0 0 0 4px var(--color-cyan);
+}
+@utility ring-seen {
+  box-shadow: 0 0 0 2px var(--color-void), 0 0 0 3.5px var(--color-line-hi);
+}
+
+/* Press feedback for tappable things. */
+@utility press {
+  transition: transform 80ms var(--ease-std), background-color 120ms var(--ease-std), color 120ms var(--ease-std);
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Text tab with a Cyan underline when selected. */
+@utility tab {
+  @apply relative inline-flex min-h-12 items-center justify-center px-1 font-display text-sm font-extrabold tracking-[0.08em] text-muted uppercase transition-colors hover:text-frost;
+  &[aria-current="page"],
+  &[aria-selected="true"] {
+    @apply text-frost;
+  }
+  &[aria-current="page"]::after,
+  &[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--color-cyan);
+  }
+}
+
+/* Dock: translucent Surface with blur (functional, not decorative). */
+@utility dock-glass {
+  @apply backdrop-blur-xl backdrop-saturate-150;
+  background: rgb(26 21 48 / 0.86);
+  box-shadow: inset 0 0 0 1px var(--color-line), inset 0 1px 0 rgb(244 242 255 / 0.05);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@utility rise {
+  animation: rise 280ms var(--ease-out) both;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+
+/* Bottle cap: crimped round patch (Rotation shelf). */
+@utility cap-patch {
+  clip-path: polygon(50% 0%, 59.4% 4.4%, 69.1% 2.5%, 75% 10.4%, 84.6% 12.5%, 86.7% 22.1%, 94.6% 28%, 92.7% 37.7%, 97.1% 47.1%, 92.7% 56.5%, 94.6% 66.2%, 86.7% 72.1%, 84.6% 81.7%, 75% 83.8%, 69.1% 91.7%, 59.4% 89.8%, 50% 94.2%, 40.6% 89.8%, 30.9% 91.7%, 25% 83.8%, 15.4% 81.7%, 13.3% 72.1%, 5.4% 66.2%, 7.3% 56.5%, 2.9% 47.1%, 7.3% 37.7%, 5.4% 28%, 13.3% 22.1%, 15.4% 12.5%, 25% 10.4%, 30.9% 2.5%, 40.6% 4.4%);
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ===========================================================================
+   v4 "Arena Premium": depth, light, holo. Brand limits relaxed on purpose
+   (user's call 07/12): gradients, glow and more Pink are allowed as accents.
+   =========================================================================== */
+
+@theme {
+  --color-violet-hi: #b07bff;
+  --gradient-holo: linear-gradient(100deg, #ff2e88 0%, #b07bff 45%, #19e6ff 100%);
+}
+
+/* Glass panel with a gradient hairline edge and a pointer spotlight. */
+@utility glass {
+  position: relative;
+  background:
+    radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgb(176 123 255 / 0.10), transparent 60%),
+    linear-gradient(180deg, rgb(34 28 61 / 0.62), rgb(17 13 31 / 0.55));
+  @apply backdrop-blur-xl;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background:
+      radial-gradient(300px circle at var(--mx, -999px) var(--my, -999px), rgb(244 242 255 / 0.55), transparent 60%),
+      linear-gradient(160deg, rgb(244 242 255 / 0.16), rgb(139 61 255 / 0.18) 40%, rgb(44 37 80 / 0.4));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+/* Holo gradient text (Pink -> Violet -> Cyan). */
+@utility text-holo {
+  background: var(--gradient-holo);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility glow-pink {
+  text-shadow: 0 0 24px rgb(255 46 136 / 0.55), 0 0 64px rgb(255 46 136 / 0.25);
+}
+@utility glow-cyan {
+  text-shadow: 0 0 18px rgb(25 230 255 / 0.5);
+}
+
+/* Outlined giant display text (editorial watermark). */
+@utility type-outline {
+  @apply font-display font-black uppercase;
+  font-stretch: 72%;
+  line-height: 0.8;
+  color: transparent;
+  -webkit-text-stroke: 1px rgb(244 242 255 / 0.18);
+}
+
+/* Animated conic ring for unseen stories / live avatars. */
+@utility ring-holo {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 9999px;
+    background: conic-gradient(from var(--ring-a, 0deg), #ff2e88, #b07bff, #19e6ff, #ff2e88);
+    z-index: -1;
+    animation: ring-spin 6s linear infinite;
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  }
+}
+@property --ring-a {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes ring-spin {
+  to { --ring-a: 360deg; }
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@utility marquee {
+  animation: marquee 38s linear infinite;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@utility reveal {
+  animation: fade-up 700ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+
+@keyframes gg-burst {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.28) rotate(-6deg); }
+  100% { transform: scale(1); }
+}
+@keyframes ping-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.7); }
+}
+@utility live-dot {
+  animation: ping-dot 1.6s ease-in-out infinite;
+}
+
+@keyframes sheen {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+/* Metallic bottle cap face. */
+@utility cap-metal {
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.55), transparent 35%),
+    conic-gradient(from 200deg, #6b5aa8, #f4f2ff, #8b3dff, #2c2550, #b07bff, #f4f2ff, #6b5aa8);
+}
+@utility cap-metal-pink {
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.6), transparent 35%),
+    conic-gradient(from 200deg, #ff2e88, #ffd1e6, #b07bff, #7a1747, #ff2e88);
+}
+@utility cap-metal-cyan {
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.6), transparent 35%),
+    conic-gradient(from 200deg, #19e6ff, #d7fbff, #3d6bff, #0b4a63, #19e6ff);
+}
+
+/* ON AIR: the live tag. Pink pill with a beating dot, readable on any avatar. */
+@utility onair-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+  border-radius: 9999px;
+  padding: 0.2rem 0.6rem 0.2rem 0.5rem;
+  background: #ff2e88;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 3px var(--color-void), 0 0 22px rgb(255 46 136 / 0.7);
+  &::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: #fff;
+    animation: onair-beat 1.2s ease-in-out infinite;
+  }
+}
+@keyframes onair-beat {
+  50% { opacity: 0.25; }
 }

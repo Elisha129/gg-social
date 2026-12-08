@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { parseStream } from "@/lib/onair";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 export type FormState = { ok?: boolean; error?: string; message?: string };
@@ -78,7 +79,10 @@ export async function createPost(_: FormState, form: FormData): Promise<FormStat
 
   const supabase = await createClient();
   const { error } = await supabase.from("posts").insert({ author_id: me, body, game_id: gameId });
-  if (error) return { error: "Could not post. Try again." };
+  if (error) {
+    console.error("createPost", error.code, error.message);
+    return { error: "Could not post. Try again." };
+  }
   revalidatePath("/feed");
   return { ok: true };
 }
@@ -129,6 +133,77 @@ export async function toggleFollow(targetId: string, follow: boolean) {
   else await supabase.from("follows").delete().eq("follower_id", me).eq("following_id", targetId);
   revalidatePath("/u/[username]", "page");
   revalidatePath("/feed");
+}
+
+// --- Allies -----------------------------------------------------------------
+
+export type AllyState = "none" | "sent" | "received" | "allies";
+
+/** One button drives the whole bond: ask, cancel, accept, or end it. */
+export async function allyAction(targetId: string, from: AllyState): Promise<AllyState> {
+  const me = await requireUser();
+  if (me === targetId) return from;
+  const supabase = await createClient();
+  let next: AllyState = from;
+  if (from === "none") {
+    const { error } = await supabase.from("allies").insert({ requester_id: me, addressee_id: targetId });
+    next = error ? "none" : "sent";
+  } else if (from === "received") {
+    const { error } = await supabase.from("allies").update({ status: "accepted" }).eq("requester_id", targetId).eq("addressee_id", me);
+    next = error ? "received" : "allies";
+  } else {
+    await supabase.from("allies").delete().or(`and(requester_id.eq.${me},addressee_id.eq.${targetId}),and(requester_id.eq.${targetId},addressee_id.eq.${me})`);
+    next = "none";
+  }
+  revalidatePath("/u/[username]", "page");
+  revalidatePath("/pings");
+  return next;
+}
+
+export async function declineAlly(form: FormData) {
+  const me = await requireUser();
+  const supabase = await createClient();
+  await supabase.from("allies").delete().eq("requester_id", String(form.get("from"))).eq("addressee_id", me);
+  revalidatePath("/pings");
+}
+
+export async function acceptAlly(form: FormData) {
+  const me = await requireUser();
+  const supabase = await createClient();
+  await supabase.from("allies").update({ status: "accepted" }).eq("requester_id", String(form.get("from"))).eq("addressee_id", me);
+  revalidatePath("/pings");
+}
+
+// --- ON AIR -----------------------------------------------------------------
+
+export async function goOnAir(_: FormState, form: FormData): Promise<FormState> {
+  const me = await requireUser();
+  const url = String(form.get("url") ?? "").trim();
+  const title = String(form.get("title") ?? "").trim().slice(0, 80) || null;
+  const stream = parseStream(url);
+  if (!stream) return { error: "Paste a Twitch, YouTube or Kick link." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ on_air_url: stream.url, on_air_title: title, on_air_since: new Date().toISOString() })
+    .eq("id", me);
+  if (error) {
+    console.error("goOnAir", error.code, error.message);
+    return { error: "Could not go on air. Try again." };
+  }
+  revalidatePath("/onair");
+  revalidatePath("/feed");
+  revalidatePath("/u/[username]", "page");
+  return { ok: true, message: "You are ON AIR." };
+}
+
+export async function goOffAir() {
+  const me = await requireUser();
+  const supabase = await createClient();
+  await supabase.from("profiles").update({ on_air_since: null }).eq("id", me);
+  revalidatePath("/onair");
+  revalidatePath("/feed");
+  revalidatePath("/u/[username]", "page");
 }
 
 // --- Profile ----------------------------------------------------------------

@@ -1,0 +1,22 @@
+/** Editorial marquee strip of live stats. Duplicated once for a seamless loop. */
+export function Ticker({ items }: { items: { k: string; v: string; hot?: boolean }[] }) {
+  const row = (
+    <div className="flex shrink-0 items-center">
+      {items.map((it, i) => (
+        <span key={i} className="flex items-center gap-3 px-6">
+          <span className="font-mono text-[11px] tracking-[0.18em] text-muted uppercase">{it.k}</span>
+          <span className={`num text-sm ${it.hot ? "text-pink glow-pink" : "text-frost"}`}>{it.v}</span>
+          <span aria-hidden className="ml-3 size-1 rotate-45 bg-violet-hi/70" />
+        </span>
+      ))}
+    </div>
+  );
+  return (
+    <div className="relative overflow-hidden border-y border-line/80 bg-void/40 py-2.5 [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]" aria-hidden>
+      <div className="marquee flex w-max">
+        {row}
+        {row}
+      </div>
+    </div>
+  );
+}

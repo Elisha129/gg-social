@@ -8,7 +8,8 @@ export default function SignupPage() {
   return (
     <AuthShell
       eyebrow="New player"
-      title={<>Player<br />card</>}
+      title="Your player" accent="card."
+      panel
       lead="Takes a minute. Add your platforms and games right after."
     >
       <SignupForm />

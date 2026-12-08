@@ -8,18 +8,18 @@ import { SubmitButton } from "@/components/SubmitButton";
 export function LoginForm({ next }: { next: string }) {
   const [state, action] = useActionState(signIn, {} as FormState);
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} className="space-y-5">
       <input type="hidden" name="next" value={next} />
       <label className="block">
-        <span className="cap">Email</span>
+        <span className="mb-2 block font-mono text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Email</span>
         <input name="email" type="email" required autoComplete="email" className="field-line" />
       </label>
       <label className="block">
-        <span className="cap">Password</span>
+        <span className="mb-2 block font-mono text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Password</span>
         <input name="password" type="password" required autoComplete="current-password" className="field-line" />
       </label>
       {state.error && (
-        <p role="alert" className="text-sm">
+        <p role="alert" className="rounded-2xl bg-pink/10 px-4 py-3 text-sm text-frost ring-1 ring-pink/40">
           {state.error}
         </p>
       )}
@@ -28,7 +28,7 @@ export function LoginForm({ next }: { next: string }) {
       </SubmitButton>
       <p className="text-sm text-muted">
         New here?{" "}
-        <Link href="/signup" className="text-frost underline-offset-4 hover:underline">
+        <Link href="/signup" className="font-bold text-cyan underline-offset-4 hover:underline">
           Create your player card
         </Link>
       </p>
