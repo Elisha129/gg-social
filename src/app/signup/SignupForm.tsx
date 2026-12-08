@@ -24,6 +24,9 @@ export function SignupForm() {
   const [state, action] = useActionState(signUp, {} as FormState);
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
+  // Controlled, so a server error (email taken, weak password) does not wipe what was typed.
+  const [email, setEmail] = useState("");
+  const [accept, setAccept] = useState(false);
   const years = Array.from({ length: 100 }, (_, i) => new Date().getFullYear() - i);
 
   if (state.error === "under_13") return <TooYoung />;
@@ -41,7 +44,7 @@ export function SignupForm() {
     <form action={action} className="space-y-5">
       <label className="block">
         <span className={LABEL}>Email</span>
-        <input name="email" type="email" required autoComplete="email" className="field-line" />
+        <input name="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field-line" />
       </label>
       <label className="block">
         <span className={LABEL}>Password</span>
@@ -63,7 +66,7 @@ export function SignupForm() {
         <span className="mt-2 block text-xs text-muted">Only month and year are kept, privately. Never shown on your profile.</span>
       </fieldset>
       <label className="flex items-start gap-3 text-sm text-frost/85">
-        <input name="accept" type="checkbox" required className="mt-0.5 size-5 shrink-0 accent-[#19e6ff]" />
+        <input name="accept" type="checkbox" required checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#19e6ff]" />
         <span>
           I agree to the <Link href="/terms" target="_blank" className="font-bold text-cyan underline-offset-4 hover:underline">Terms</Link> and{" "}
           <Link href="/guidelines" target="_blank" className="font-bold text-cyan underline-offset-4 hover:underline">Community Guidelines</Link> and have read the{" "}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState } from "@/components/EmptyState";
 import { goOffAir } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { OnAirPlayer } from "@/components/OnAir";
@@ -90,7 +91,12 @@ export default async function OnAirPage() {
             })}
           </ul>
         ) : (
-          <p className="glass rounded-[24px] px-6 py-10 text-center text-muted">Nobody is on air right now. Be the first.</p>
+          <EmptyState
+            icon="gp"
+            title="Nobody's on air."
+            body={me ? "Live streams from Twitch, YouTube and Kick land here. Paste your link above to be the first." : "Live streams from Twitch, YouTube and Kick land here while players are live."}
+            action={me ? undefined : { href: "/signup", label: "Create your player card" }}
+          />
         )}
       </section>
     </div>

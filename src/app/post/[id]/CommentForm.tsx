@@ -46,7 +46,7 @@ export function CommentForm({ postId }: { postId: number }) {
         </div>
       ))}
       <form ref={ref} action={action} className="flex flex-wrap gap-2 pt-2">
-        <input name="body" required maxLength={500} dir="auto" placeholder="Write a comment" aria-label="Comment" className="field min-w-0 flex-1" />
+        <input name="body" required maxLength={500} dir="auto" placeholder="Write a reply" aria-label="Reply" className="field-line min-w-0 flex-1 text-base" />
         <SubmitButton pendingText="...">Reply</SubmitButton>
         {state.error && <p className="w-full text-sm">{state.error}</p>}
       </form>

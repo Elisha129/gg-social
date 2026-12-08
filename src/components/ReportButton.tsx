@@ -5,7 +5,7 @@ import Link from "next/link";
 import { reportContent, type ReportState } from "@/app/report/actions";
 import { REPORT_CATEGORIES, type ReportTarget } from "@/app/report/categories";
 
-const NOUN: Record<ReportTarget, string> = { post: "POST", gp: "GP", story: "story", comment: "comment", profile: "player", question: "question", answer: "answer" };
+const NOUN: Record<ReportTarget, string> = { post: "POST", gp: "GP", story: "story", comment: "reply", profile: "player", question: "question", answer: "answer" };
 
 /**
  * Report: opens a small dialog with a reason and an optional note, then creates a moderation flag
@@ -91,7 +91,7 @@ export function ReportButton({
               </fieldset>
               <label className="block space-y-1.5">
                 <span className="font-mono text-[11px] tracking-[0.15em] text-muted uppercase">Anything to add? (optional)</span>
-                <textarea name="note" maxLength={500} rows={2} className="field w-full resize-none" />
+                <textarea name="note" maxLength={500} rows={2} className="field-line w-full resize-none text-base" />
               </label>
               {state.error && <p role="alert" className="rounded-full bg-pink/15 px-4 py-2 text-sm text-pink">{state.error}</p>}
               <div className="flex gap-2">

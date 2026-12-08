@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { updateProfile, type FormState } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
@@ -36,6 +37,7 @@ export function ProfileForm({
   played,
   gpGames,
   usernameNextChange,
+  tokenClaimed = true,
   card,
   children,
 }: {
@@ -47,6 +49,8 @@ export function ProfileForm({
   played: number[];
   gpGames: number[];
   usernameNextChange: string | null;
+  /** False until the one free claim in Player Setup is used (0010). */
+  tokenClaimed?: boolean;
   card: CardStats;
   /** Panels with their own forms (Steam, PRO), rendered under this form, never inside it. */
   children?: React.ReactNode;
@@ -61,7 +65,7 @@ export function ProfileForm({
   const [now] = useState(() => Date.now());
   const [name, setName] = useState(profile.display_name);
   const [token, setToken] = useState(profile.username);
-  const tokenLocked = usernameNextChange ? new Date(usernameNextChange).getTime() > now : false;
+  const tokenLocked = !tokenClaimed || (usernameNextChange ? new Date(usernameNextChange).getTime() > now : false);
   const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
   const afterChange = fmt(new Date(new Date(now).setFullYear(new Date(now).getFullYear() + 2)));
   const nextDate = usernameNextChange
@@ -145,7 +149,15 @@ export function ProfileForm({
                 className={`field-line font-mono ${tokenLocked ? "text-muted" : ""}`}
               />
               <span className="block text-xs text-muted">
-                {tokenLocked ? (
+                {!tokenClaimed ? (
+                  <>
+                    You haven&apos;t claimed your G TOKEN yet, and your first claim is free.{" "}
+                    <Link href="/setup?step=identity&next=/settings" className="font-bold text-cyan underline-offset-4 hover:underline">
+                      Claim your tag
+                    </Link>
+                    .
+                  </>
+                ) : tokenLocked ? (
                   <>
                     Locked. Your next change opens on <span className="num text-frost">{nextDate}</span>.
                   </>
@@ -154,7 +166,7 @@ export function ProfileForm({
                     You can change it now. After a change, the next one opens on <span className="num text-frost">{afterChange}</span>.
                   </>
                 )}{" "}
-                First change 3 months after sign-up, then once every 2 years.
+                {tokenClaimed && "First change 3 months after sign-up, then once every 2 years."}
               </span>
             </label>
             <label className="block space-y-1.5">

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PinnedMe } from "@/components/PinnedMe";
 import { Avatar } from "@/components/Avatar";
 import { GameArt } from "@/components/GameArt";
 import { EmptyState, type EmptyIcon } from "@/components/EmptyState";
@@ -85,7 +86,11 @@ export default async function FindPage({ searchParams }: PageProps<"/search">) {
 async function Players({ q, me }: { q: string; me: string | null }) {
   const supabase = await createClient();
   let query = supabase.from("profiles").select(PROFILE_LITE).limit(30);
-  query = q ? query.or(`username.ilike.*${q}*,display_name.ilike.*${q}*`).order("username") : query.order("created_at", { ascending: false });
+  // "New on GG" shows players who have claimed a tag; fresh "Player · player123456" accounts mid-setup
+  // read as empty bots. Search still finds everyone.
+  query = q
+    ? query.or(`username.ilike.*${q}*,display_name.ilike.*${q}*`).order("username")
+    : query.not("token_claimed_at", "is", null).order("created_at", { ascending: false });
   const { data } = await query;
   const players = ((data ?? []) as ProfileLite[]).filter((p) => p.id !== me);
   const scores = await getScores(supabase, players.map((p) => p.id));
@@ -237,7 +242,7 @@ async function Ranks({ me, gameRank }: { me: string | null; gameRank: number | n
           if (!p) return null;
           const isMe = id === me;
           return (
-            <li key={id} className="reveal" style={{ ["--i" as string]: j }}>
+            <li key={id} id={isMe ? "rank-me" : undefined} className="reveal" style={{ ["--i" as string]: j }}>
               <Link
                 href={`/u/${p.username}`}
                 data-spot
@@ -275,8 +280,8 @@ async function Ranks({ me, gameRank }: { me: string | null; gameRank: number | n
       )}
 
       {myRow && myIdx >= 3 && (
-        <div className="sticky z-10 mt-4" style={{ bottom: "calc(env(safe-area-inset-bottom) + 96px)" }}>
-          <div className="flex items-center gap-4 rounded-full bg-[linear-gradient(135deg,rgb(255_46_136/.25),rgb(139_61_255/.25))] py-3 pr-6 pl-3 ring-1 ring-pink/40 backdrop-blur-xl shadow-[0_10px_40px_-10px_rgb(255_46_136/.6)]">
+        <PinnedMe targetId="rank-me">
+          <div className="flex items-center gap-4 rounded-full bg-[linear-gradient(135deg,rgb(255_46_136/.25),rgb(139_61_255/.25)),linear-gradient(#120e24,#120e24)] py-3 pr-6 pl-3 ring-1 ring-pink/40 backdrop-blur-xl shadow-[0_10px_40px_-10px_rgb(255_46_136/.6)]">
             {pmap.get(myRow[0]) && <Avatar profile={pmap.get(myRow[0])!} size="sm" ring="story" />}
             <span className="font-display text-sm font-black tracking-[0.12em] uppercase">You</span>
             <span className="num text-sm text-frost/80">#{num(myIdx + 1)}</span>
@@ -284,7 +289,7 @@ async function Ranks({ me, gameRank }: { me: string | null; gameRank: number | n
             {/* GG Pink: the one key number on this screen */}
             <span className="num glow-pink text-3xl text-pink">{Math.round(myRow[1].score)}</span>
           </div>
-        </div>
+        </PinnedMe>
       )}
     </>
   );

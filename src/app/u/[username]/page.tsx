@@ -99,7 +99,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const typeLabel = score?.player_type === "skilled" ? "Skilled" : score?.player_type === "persistent" ? "Persistent" : null;
   // Main game from Player Setup (0010) first, then the old fallbacks.
   const mainId = (profile as { main_game_id?: number | null }).main_game_id;
-  const mainGame = [...favList, ...playList].find((g) => g.id === mainId)?.name ?? favList[0]?.name ?? playList[0]?.name ?? profile.username;
+  const mainName = [...favList, ...playList].find((g) => g.id === mainId)?.name ?? favList[0]?.name ?? playList[0]?.name ?? null;
+  // Banner art still needs a seed; the "Main" chip only ever names a real game.
+  const mainGame = mainName ?? profile.username;
 
   const ids = (myPostIds.data ?? []).map((p) => p.id);
   const { data: likeRows } = ids.length ? await supabase.from("post_likes").select("created_at").in("post_id", ids).neq("profile_id", profile.id) : { data: [] };
@@ -130,10 +132,22 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         <p aria-hidden className="type-outline absolute -right-4 -bottom-6 text-[140px] whitespace-nowrap select-none sm:text-[240px]">
           {profile.username}
         </p>
-        <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-void/50 px-3 py-1.5 backdrop-blur-md sm:top-6 sm:left-6">
-          <span className="live-dot size-1.5 rounded-full bg-cyan" />
-          <span className="font-mono text-[10px] tracking-[0.2em] text-frost/85 uppercase">Main · {mainGame}</span>
-        </div>
+        {mainName ? (
+          <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-void/50 px-3 py-1.5 backdrop-blur-md sm:top-6 sm:left-6">
+            <span className="live-dot size-1.5 rounded-full bg-cyan" />
+            <span className="font-mono text-[10px] tracking-[0.2em] text-frost/85 uppercase">Main · {mainName}</span>
+          </div>
+        ) : (
+          isMe && (
+            <Link
+              href={`/setup?step=games&next=/u/${profile.username}`}
+              className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-void/50 px-3 py-1.5 font-mono text-[10px] tracking-[0.2em] text-frost/85 uppercase ring-1 ring-cyan/40 backdrop-blur-md hover:text-frost sm:top-6 sm:left-6"
+            >
+              <span className="size-1.5 rounded-full bg-cyan" />
+              Pick your main →
+            </Link>
+          )
+        )}
       </section>
 
       <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -272,7 +286,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             </div>
             {typeLabel || platformList.length || favList.length || playList.length ? (
               <div className="relative mt-5">
-                <ul className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pt-2 pb-6 sm:mx-0 sm:flex-wrap sm:px-2">
+                <ul tabIndex={0} aria-label="Rotation shelf" className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto rounded-2xl px-4 pt-2 pb-6 focus-visible:outline-2 focus-visible:outline-cyan sm:mx-0 sm:flex-wrap sm:px-2">
                   {typeLabel && <BottleCap tone="type" mark={typeLabel === "Skilled" ? "SK" : "PS"} label={typeLabel} sub="player type" />}
                   {platformList.map((p) => (
                     <BottleCap key={p.platforms!.id} tone="platform" mark={monogram(p.platforms!.name)} label={p.platforms!.name} sub={p.handle ?? undefined} />

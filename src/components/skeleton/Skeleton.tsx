@@ -20,11 +20,12 @@ export function SkeletonPage({ label, className = "", children }: { label: strin
 }
 
 /** The page title is already known, so it is shown for real: instant meaning. */
-export function SkHeadline({ eyebrow, children, size = "text-8xl sm:text-[140px]" }: { eyebrow: string; children: React.ReactNode; size?: string }) {
+/** Same box as <PageTitle> (44 px mobile, 112 px desktop), so the real title swaps in without a jump. */
+export function SkHeadline({ eyebrow, children, size = "text-[44px] sm:text-[112px]" }: { eyebrow: string; children: React.ReactNode; size?: string }) {
   return (
     <div aria-hidden>
       <p className="eyebrow">{eyebrow}</p>
-      <p className={`type-poster sk-text mt-2 ${size}`}>{children}</p>
+      <p className={`type-poster sk-text mt-1.5 sm:mt-2 ${size}`}>{children}</p>
     </div>
   );
 }

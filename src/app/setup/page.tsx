@@ -6,6 +6,7 @@ import { isSetupStep, SETUP_STEPS, type SetupStep } from "@/lib/setup";
 import { getProgress } from "@/lib/setup-server";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { Game, Platform } from "@/lib/types";
+import { HideChrome } from "@/components/HideChrome";
 import { SetupFlow, type SetupInit } from "./SetupFlow";
 
 export const metadata: Metadata = { title: "Player setup" };
@@ -73,13 +74,17 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
   free.setMonth(free.getMonth() + 3);
 
   const init: SetupInit = {
+    id: me,
     required,
+    houseRules: required && start === "identity" && !progress.some((r) => r.done || r.skipped_at),
     needsAge: required && !privQ.data?.birth_year,
     start,
     next: next.startsWith("/setup") ? "/feed" : next,
     token: p.username,
     tokenClaimed: p.token_claimed_at != null,
-    tokenSuggestion: p.token_claimed_at ? "" : suggestToken(claims?.claims?.email as string | undefined),
+    // Suggest only on the claim step itself: anywhere else the card must show the real (neutral) token,
+    // e.g. after "Skip" on step 1 and on the reveal, which re-renders this page.
+    tokenSuggestion: p.token_claimed_at || start !== "identity" ? "" : suggestToken(claims?.claims?.email as string | undefined),
     nextChange: p.next,
     freeClaimUntil: free.toISOString(),
     display: p.display_name,
@@ -94,5 +99,10 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
     frame: ((loadout.data as unknown as { cosmetics: Cosmetic | null } | null)?.cosmetics ?? null),
   };
 
-  return <SetupFlow init={init} />;
+  return (
+    <>
+      <HideChrome />
+      <SetupFlow init={init} />
+    </>
+  );
 }

@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import { PageTitle } from "@/components/PageTitle";
 import { getDropProgress, getScores } from "@/lib/data";
 import { getLoadout } from "@/lib/loadout";
-import { needsOnboarding } from "@/lib/onboarding";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { Game, Platform, Profile } from "@/lib/types";
 import { ProfileForm } from "./ProfileForm";
@@ -16,8 +15,6 @@ export default async function SettingsPage() {
   const me = await getUserId();
   if (!me) redirect("/login");
   const supabase = await createClient();
-  // Sign-up and the email confirm link land here: first-timers go to onboarding.
-  if (await needsOnboarding(supabase, me)) redirect("/onboarding");
 
   const [profile, platforms, games, myPlatforms, myGames, played, gpGames, nextChange, scores, drop, loadout] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", me).single<Profile>(),
@@ -57,6 +54,7 @@ export default async function SettingsPage() {
         played={(played.data ?? []).map((g) => g.game_id as number)}
         gpGames={(gpGames.data ?? []).map((g) => g.game_id as number)}
         usernameNextChange={(nextChange.data as { next: string } | null)?.next ?? null}
+        tokenClaimed={(profile.data as { token_claimed_at?: string | null }).token_claimed_at != null}
         card={{ score: score?.score ?? null, percentile: score?.percentile ?? null, rank, type: score?.player_type ?? null, gg: drop.total, loadout }}
       >
         <SteamLink steamId={profile.data.steam_id64} syncedAt={(profile.data as { steam_synced_at?: string | null }).steam_synced_at ?? null} />

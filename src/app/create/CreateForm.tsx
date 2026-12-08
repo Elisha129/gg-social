@@ -297,11 +297,11 @@ export function CreateForm({
                 setDragging(false);
                 pick(e.dataTransfer.files?.[0]);
               }}
-              className={`press flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[18px] border border-dashed px-6 text-center transition-colors ${
+              className={`press flex cursor-pointer items-center justify-center gap-2 rounded-[18px] border border-dashed px-6 text-center transition-colors ${
                 dragging ? "border-cyan bg-cyan/5" : "border-line-hi hover:border-frost/40 hover:bg-frost/[.03]"
-              } ${kind === "post" ? "py-6" : "py-14"}`}
+              } ${kind === "post" ? "flex-row flex-wrap gap-x-3 py-3 sm:flex-col sm:py-6" : "flex-col py-14"}`}
             >
-              <span className="grid size-12 place-items-center rounded-full bg-frost/10 text-frost">
+              <span className={`grid place-items-center rounded-full bg-frost/10 text-frost ${kind === "post" ? "size-9 sm:size-12" : "size-12"}`}>
                 {kind === "gp" ? (
                   <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
                     <path d="M8 5v14l11-7z" fill="currentColor" />
@@ -315,7 +315,7 @@ export function CreateForm({
               <span className="font-display text-sm font-black tracking-[0.1em] uppercase">
                 {checking ? "Checking clip" : kind === "gp" ? "Choose a clip" : kind === "story" ? "Photo or video" : "Add an image (optional)"}
               </span>
-              <span className="font-mono text-[11px] text-muted">
+              <span className={`font-mono text-[11px] text-muted ${kind === "post" ? "hidden sm:inline" : ""}`}>
                 {kind === "gp" ? "MP4, WebM or MOV · up to 60 s · 50 MB" : kind === "story" ? "Image 10 MB · video up to 60 s, 50 MB" : "PNG, JPG, WebP or GIF · 10 MB"}
               </span>
               <input ref={inputRef} type="file" accept={acceptAttr} className="sr-only" onChange={(e) => pick(e.target.files?.[0])} disabled={Boolean(busy) || checking} />
@@ -363,7 +363,7 @@ export function CreateForm({
               value={body}
               onChange={(e) => setBody(e.target.value)}
               maxLength={MAX}
-              rows={kind === "post" ? 4 : 2}
+              rows={kind === "post" ? 3 : 2}
               dir="auto"
               required={kind === "post"}
               disabled={Boolean(busy)}

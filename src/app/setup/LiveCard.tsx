@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { Frame } from "@/components/Cosmetics";
 import { HoloCard } from "@/components/HoloCard";
 import { Logo } from "@/components/Logo";
-import { hash, hueOf } from "@/lib/art";
-import { AVATAR_MARKS, avatarMarkDataUri } from "@/lib/avatar-marks";
+import { hueOf } from "@/lib/art";
+import { markById, markFor, markUri } from "@/lib/avatar-generated";
 import type { Cosmetic } from "@/lib/cosmetics";
 import { PLATFORM_COLOR } from "@/lib/setup";
 
@@ -20,6 +20,8 @@ export type CardDraft = {
   tokenOk: boolean | null;
   typing: boolean;
   avatar: string | null;
+  /** Profile id: seeds the same generated mark the app shows everywhere (Avatar.tsx). */
+  seed?: string;
   main: string | null;
   rank: RankView;
   frame?: Cosmetic;
@@ -47,8 +49,15 @@ export function useCountUp(to: number | null, key: string) {
   return v;
 }
 
-/** No photo and no mark yet: a generated mark from the G TOKEN, never a letter. */
-export const fallbackMark = (seed: string) => AVATAR_MARKS[hash(seed || "gg") % AVATAR_MARKS.length].id;
+/**
+ * The card's avatar image: an uploaded photo, a chosen mark (`mark:<id>`), or, with neither, the same
+ * generated mark every Avatar in the app shows for this player (seeded by profile id), never a letter.
+ */
+export function cardAvatarSrc(d: Pick<CardDraft, "avatar" | "seed" | "token">): string {
+  if (d.avatar && !d.avatar.startsWith("mark:")) return d.avatar;
+  const mark = (d.avatar && markById(d.avatar)) || markFor(d.seed || d.token || "gg");
+  return markUri(mark.svg);
+}
 
 /**
  * The live player card for setup: builds itself as the player chooses. Sizes are in container
@@ -59,7 +68,7 @@ export function LiveCard({ d, className = "" }: { d: CardDraft; className?: stri
   const r = d.rank;
   const scoreTo = r.kind === "score" ? r.score : null;
   const shown = useCountUp(scoreTo, r.kind === "score" ? `${r.score}${r.provisional}` : "none");
-  const avatar = d.avatar ?? avatarMarkDataUri(fallbackMark(d.token));
+  const avatar = cardAvatarSrc(d);
 
   return (
     <HoloCard className={className}>

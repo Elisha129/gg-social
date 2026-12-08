@@ -5,8 +5,10 @@ import { BottleCap } from "@/components/BottleCap";
 import { GameArt } from "@/components/GameArt";
 import { PlayerCard } from "@/components/PlayerCard";
 import { SiteFooter } from "@/components/SiteFooter";
+import { Suspense } from "react";
 import { Ticker } from "@/components/Ticker";
-import { getUserId } from "@/lib/supabase/server";
+import { COUNTER_FLOOR, getPublicStats } from "@/lib/data";
+import { createClient, getUserId } from "@/lib/supabase/server";
 
 const DEMO = { id: "demo", username: "nova", display_name: "Nova", avatar_url: null, is_verified: true };
 
@@ -15,6 +17,27 @@ const FEATURES = [
   { n: "02", k: "GP's", t: "Drop your best 60 seconds. A vertical feed of real plays, not highlight reels.", hue: "from-pink/30" },
   { n: "03", k: "Drops", t: "Every 25 gg you get unlocks a cosmetic. 1 in 100 is Legendary.", hue: "from-violet-hi/30" },
 ];
+
+/** Facts that are always true. Numbers come only from real data (no invented "online now" or GP counts). */
+const FACTS = [
+  { k: "Next drop", v: "every 25 gg" },
+  { k: "Legendary", v: "1 in 100" },
+  { k: "Season", v: "1" },
+];
+
+async function LiveTicker() {
+  const s = await getPublicStats(await createClient());
+  return (
+    <Ticker
+      items={[
+        ...(s.topScore != null ? [{ k: "Top score", v: String(s.topScore), hot: true }] : []),
+        ...(s.ranked >= COUNTER_FLOOR ? [{ k: "Ranked players", v: String(s.ranked) }] : []),
+        ...(s.games >= COUNTER_FLOOR ? [{ k: "Games", v: String(s.games) }] : []),
+        ...FACTS,
+      ]}
+    />
+  );
+}
 
 export default async function Home() {
   if (await getUserId()) redirect("/feed");
@@ -38,16 +61,9 @@ export default async function Home() {
       </AuthShell>
 
       <div className="relative z-10 mt-20 -mx-4 sm:mx-0">
-        <Ticker
-          items={[
-            { k: "Top score", v: "912", hot: true },
-            { k: "Players", v: "online now" },
-            { k: "Hot", v: "Counter-Strike 2" },
-            { k: "GP's today", v: "1.2k" },
-            { k: "Next drop", v: "every 25 gg" },
-            { k: "Season", v: "1" },
-          ]}
-        />
+        <Suspense fallback={<Ticker items={FACTS} />}>
+          <LiveTicker />
+        </Suspense>
       </div>
 
       {/* Showcase: the player card, the thing you get on day one. */}

@@ -24,7 +24,7 @@ import { EquipButton } from "./LockerButtons";
 
 export const metadata: Metadata = { title: "Locker" };
 
-type Owned = { cosmetic_id: number; unlocked_at: string; seen: boolean };
+type Owned = { cosmetic_id: number; unlocked_at: string; seen: boolean; source: string | null };
 
 export default async function LockerPage({ searchParams }: PageProps<"/locker">) {
   const me = await getUserId();
@@ -36,7 +36,7 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
   const [{ data: profile }, catalogue, owned, loadoutRows, drop, scores] = await Promise.all([
     supabase.from("profiles").select("id, username, display_name, avatar_url, is_verified, steam_id64").eq("id", me).maybeSingle<ProfileLite & { steam_id64: string | null }>(),
     supabase.from("cosmetics").select(`${COSMETIC_COLUMNS}, active`).order("id"),
-    supabase.from("player_cosmetics").select("cosmetic_id, unlocked_at, seen").eq("profile_id", me).order("unlocked_at"),
+    supabase.from("player_cosmetics").select("cosmetic_id, unlocked_at, seen, source").eq("profile_id", me).order("unlocked_at"),
     supabase.from("profile_loadout").select("slot, cosmetic_id").eq("profile_id", me),
     getDropProgress(supabase, me),
     getScores(supabase),
@@ -45,6 +45,8 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
 
   const ownedRows = (owned.data ?? []) as Owned[];
   const ownedIds = new Set(ownedRows.map((o) => o.cosmetic_id));
+  // The Welcome Cap from Player Setup is a one-time reward, not a drop: label it apart (product proposal section 11).
+  const setupIds = new Set(ownedRows.filter((o) => o.source === "setup").map((o) => o.cosmetic_id));
   // Retired items stay visible only to players who own them.
   const items = ((catalogue.data ?? []) as (Cosmetic & { active: boolean })[]).filter((c) => c.active || ownedIds.has(c.id));
   const byId = new Map<number, Cosmetic>(items.map((c) => [c.id, c]));
@@ -186,7 +188,14 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
                             <CosmeticSwatch item={c} sample={profile.display_name.charAt(0).toUpperCase() || "G"} />
                           </div>
                           <div className="min-w-0 px-1">
-                            <RarityTag rarity={c.rarity_id} />
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <RarityTag rarity={c.rarity_id} />
+                              {setupIds.has(c.id) && (
+                                <span className="rounded-full bg-cyan/10 px-2 py-0.5 font-mono text-[9px] font-bold tracking-[0.16em] text-cyan uppercase ring-1 ring-cyan/40">
+                                  Setup reward
+                                </span>
+                              )}
+                            </span>
                             <p className="mt-1 truncate font-bold">{c.name}</p>
                           </div>
                           {has ? (

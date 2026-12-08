@@ -33,7 +33,10 @@ import { ShareCardButton } from "./ShareCard";
 import "./setup.css";
 
 export type SetupInit = {
+  id: string;
   required: boolean;
+  /** Brand-new player at step 1: show the 3 House rules cards first (guardrails section 1). */
+  houseRules: boolean;
   needsAge: boolean;
   start: SetupStep;
   next: string;
@@ -70,6 +73,7 @@ const HEAD: Record<SetupStep, [string, string, string]> = {
 export function SetupFlow({ init }: { init: SetupInit }) {
   const [step, setStep] = useState<SetupStep>(init.start);
   const [ageOk, setAgeOk] = useState(!init.needsAge);
+  const [rulesOk, setRulesOk] = useState(!init.houseRules);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -95,6 +99,7 @@ export function SetupFlow({ init }: { init: SetupInit }) {
     tokenOk: tokenStatus === "ok" || tokenStatus === "mine" ? true : tokenStatus && tokenStatus !== "checking" ? false : null,
     typing,
     avatar,
+    seed: init.id,
     main: main != null ? (gameName.get(main) ?? null) : null,
     rank,
     frame,
@@ -109,6 +114,11 @@ export function SetupFlow({ init }: { init: SetupInit }) {
   const back = () => idx > 0 && go(SETUP_STEPS[idx - 1]);
   const skip = () => start(async () => {
     await skipStep(step);
+    // Skipping the claim keeps the neutral G TOKEN: the card must show the real one, not the suggestion.
+    if (step === "identity") {
+      setToken(init.token);
+      setTokenStatus(null);
+    }
     advance();
   });
 
@@ -122,6 +132,7 @@ export function SetupFlow({ init }: { init: SetupInit }) {
     });
 
   if (!ageOk) return <AgeGate onDone={() => setAgeOk(true)} />;
+  if (!rulesOk) return <HouseRules onDone={() => setRulesOk(true)} />;
   if (step === "card_revealed") return <Reveal draft={draft} next={init.next} onFrame={setFrame} platforms={plats.map((id) => ({ id, name: platName.get(id) ?? id }))} />;
 
   return (
@@ -252,6 +263,64 @@ export function SetupFlow({ init }: { init: SetupInit }) {
           )}
         </main>
       </div>
+    </div>
+  );
+}
+
+// --- 0b. House rules (guardrails section 1: 3 cards, one line each, about 5 seconds) ---------
+
+const RULES: { title: string; line: string; icon: React.ReactNode }[] = [
+  {
+    title: "Respect players",
+    line: "Everyone here is someone's teammate. Play hard, keep it human.",
+    icon: <path d="M12 21s-7-4.4-9.3-9A5.3 5.3 0 0 1 12 6.2 5.3 5.3 0 0 1 21.3 12C19 16.6 12 21 12 21z" />,
+  },
+  {
+    title: "Banter, not attacks",
+    line: "Game banter is fine. Attacks on who someone is are not.",
+    icon: <path d="M4 4h16v11H11l-5 5v-5H4z" />,
+  },
+  {
+    title: "Report, don't retaliate",
+    line: "Something off? Tap Report. Our team reviews every one.",
+    icon: <path d="M5 21V4h11l-1.5 4L16 12H5" />,
+  },
+];
+
+function HouseRules({ onDone }: { onDone: () => void }) {
+  return (
+    <div data-gg-setup className="su-root fixed inset-0 z-[60] overflow-y-auto text-frost">
+      <main className="relative mx-auto flex min-h-full max-w-5xl flex-col justify-center px-5 py-10">
+        <p className="eyebrow">Before your card · House rules</p>
+        <h1 className="type-poster mt-2 text-[44px] sm:text-[72px]">
+          Three <span className="text-holo">rules.</span>
+        </h1>
+        <p className="mt-2 max-w-lg text-frost/75">That&apos;s all it takes to keep GG a good game for everyone.</p>
+        <ol className="no-scrollbar -mx-5 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0" aria-label="House rules">
+          {RULES.map((r, i) => (
+            <li key={r.title} className="su-step glass w-[78%] shrink-0 snap-center rounded-[24px] p-6 sm:w-auto" style={{ animationDelay: `${i * 90}ms` }}>
+              <span className="grid size-12 place-items-center rounded-full bg-cyan/10 ring-1 ring-cyan/40">
+                <svg viewBox="0 0 24 24" className="size-6 text-cyan" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
+                  {r.icon}
+                </svg>
+              </span>
+              <p className="mt-5 font-mono text-[11px] font-bold tracking-[0.2em] text-muted">0{i + 1}</p>
+              <h2 className="mt-1 font-display text-2xl font-black uppercase" style={{ fontStretch: "80%" }}>
+                {r.title}
+              </h2>
+              <p className="mt-2 text-sm text-frost/75">{r.line}</p>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-8 flex flex-wrap items-center gap-4">
+          <button type="button" onClick={onDone} className="btn-primary min-w-56" autoFocus>
+            Got it, build my card
+          </button>
+          <Link href="/guidelines" target="_blank" className="text-sm text-muted underline underline-offset-4 hover:text-frost">
+            Full Community Guidelines
+          </Link>
+        </div>
+      </main>
     </div>
   );
 }
@@ -850,8 +919,9 @@ function Reveal({ draft, next, onFrame, platforms }: { draft: CardDraft; next: s
 
   return (
     <div data-gg-setup className="su-root fixed inset-0 z-[60] overflow-y-auto text-frost">
-      <div className="relative mx-auto flex min-h-full max-w-5xl flex-col items-center justify-center gap-5 px-5 py-6 lg:flex-row lg:gap-16 lg:py-10">
-        <div className="w-[min(56vw,40svh,380px)] [perspective:1400px] lg:w-[380px]">
+      <div className="relative mx-auto flex min-h-full max-w-5xl flex-col items-center justify-center gap-4 px-5 py-5 lg:flex-row lg:gap-16 lg:py-10">
+        {/* Phone: card, title, drop and both CTAs fit one iPhone 14 screen (844 px). */}
+        <div className="w-[min(56vw,30svh,380px)] [perspective:1400px] lg:w-[380px]">
           <div className="su-flip">
             <LiveCard d={{ ...draft, typing: false }} className="w-full" />
           </div>
@@ -859,12 +929,12 @@ function Reveal({ draft, next, onFrame, platforms }: { draft: CardDraft; next: s
             <RotationStrip items={platforms} small />
           </div>
         </div>
-        <div className="max-w-md space-y-4 text-center lg:space-y-6 lg:text-left">
+        <div className="w-full max-w-md space-y-3 text-center lg:space-y-6 lg:text-left">
           <p className="eyebrow hidden lg:block">Step 7 of 7 · Card reveal</p>
           <h1 className="type-poster text-[48px] sm:text-[88px]">
             You&apos;re <span className="text-holo">in.</span>
           </h1>
-          <div className="glass rounded-[22px] p-5 text-left" role="status" aria-live="polite">
+          <div className="glass rounded-[22px] p-4 text-left sm:p-5" role="status" aria-live="polite">
             {drop === undefined ? (
               <p className="font-mono text-xs tracking-[0.2em] text-muted uppercase">Opening your welcome drop…</p>
             ) : drop ? (
@@ -873,18 +943,25 @@ function Reveal({ draft, next, onFrame, platforms }: { draft: CardDraft; next: s
                 <p className="mt-1 font-display text-2xl font-black uppercase" style={{ fontStretch: "80%" }}>
                   {drop.name} <span className="text-[#b07bff]">· Epic frame</span>
                 </p>
-                <p className="mt-1 text-sm text-muted">Every new player gets this once. It&apos;s equipped on your card now. Drops from gg come every 25 gg you receive.</p>
+                <p className="mt-1 text-sm text-muted">Every new player gets this once, and it&apos;s on your card now. After this, a drop lands every 25 gg you receive.</p>
               </>
             ) : (
               <p className="text-sm text-muted">Your card is live.</p>
             )}
           </div>
-          <div className="flex flex-col-reverse gap-3 sm:flex-row">
-            <ShareCardButton draft={draft} />
+          <div className="flex flex-col gap-3 sm:flex-row-reverse">
             <button type="button" onClick={() => window.location.assign(next)} className="btn-primary flex-1">
               Enter GG
             </button>
+            <ShareCardButton draft={draft} />
           </div>
+          {/* D0 moment (product proposal section 4): the first GP is the fastest way to a first gg. */}
+          <p className="text-sm text-muted">
+            Got a clip?{" "}
+            <a href="/create?type=gp" className="font-bold text-cyan underline-offset-4 hover:underline">
+              Post your first GP
+            </a>
+          </p>
         </div>
       </div>
     </div>

@@ -1,18 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { signIn, type FormState } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 
 export function LoginForm({ next }: { next: string }) {
   const [state, action] = useActionState(signIn, {} as FormState);
+  // Controlled, so a wrong password does not wipe the email (form actions reset uncontrolled fields).
+  const [email, setEmail] = useState("");
   return (
     <form action={action} className="space-y-5">
       <input type="hidden" name="next" value={next} />
       <label className="block">
         <span className="mb-2 block font-mono text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Email</span>
-        <input name="email" type="email" required autoComplete="email" className="field-line" />
+        <input name="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field-line" />
       </label>
       <label className="block">
         <span className="mb-2 block font-mono text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Password</span>

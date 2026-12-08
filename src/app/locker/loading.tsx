@@ -3,7 +3,7 @@ import { Sk, SkeletonPage, SkHeadline } from "@/components/skeleton/Skeleton";
 export default function LockerLoading() {
   return (
     <SkeletonPage label="your Locker" className="mx-auto max-w-6xl">
-      <SkHeadline eyebrow="Drops · cosmetics" size="text-[64px] sm:text-[96px]">
+      <SkHeadline eyebrow="Drops · cosmetics">
         Locker
       </SkHeadline>
       <Sk className="mt-4 h-4 w-2/3 max-w-prose" />

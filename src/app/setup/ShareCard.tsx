@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { GG_PATH } from "@/components/Logo";
 import { hueOf } from "@/lib/art";
-import { avatarMarkDataUri } from "@/lib/avatar-marks";
-import { fallbackMark, type CardDraft } from "./LiveCard";
+import { cardAvatarSrc, type CardDraft } from "./LiveCard";
 
 const W = 1080;
 const H = 1512;
@@ -69,7 +68,7 @@ export async function renderCardPng(d: CardDraft): Promise<Blob> {
   g.textAlign = "left";
 
   // Avatar
-  const av = await loadImage(d.avatar ?? avatarMarkDataUri(fallbackMark(d.token), 512));
+  const av = await loadImage(cardAvatarSrc(d));
   const ax = 64, ay = 200, ar = 130;
   g.save();
   g.beginPath();

@@ -121,6 +121,22 @@ export async function getScores(supabase: SupabaseClient, ids?: string[]) {
   return map;
 }
 
+/** Live counters are shown only when they are true and at least this big (product proposal section 7). */
+export const COUNTER_FLOOR = 5;
+
+/**
+ * Public, true numbers for the landing ticker (anyone can read scores and games).
+ * Never inflated: a counter under COUNTER_FLOOR is left out.
+ */
+export async function getPublicStats(supabase: SupabaseClient) {
+  const [scores, { count: games }] = await Promise.all([
+    getScores(supabase),
+    supabase.from("games").select("id", { count: "exact", head: true }),
+  ]);
+  const top = Math.max(0, ...[...scores.values()].map((s) => s.score));
+  return { topScore: scores.size ? Math.round(top) : null, ranked: scores.size, games: games ?? 0 };
+}
+
 /** Splits pings into the last 24 hours and earlier. */
 export function splitPings(pings: Ping[]) {
   const dayAgo = Date.now() - 86_400_000;

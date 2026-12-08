@@ -3,7 +3,8 @@ import { cache } from "react";
 import { RightRail } from "@/components/RightRail";
 import { StoriesRow } from "@/components/StoriesRow";
 import { Ticker } from "@/components/Ticker";
-import { getDropProgress, getScores, PROFILE_LITE } from "@/lib/data";
+import { Unranked } from "@/components/Unranked";
+import { COUNTER_FLOOR, getDropProgress, getScores, PROFILE_LITE } from "@/lib/data";
 import { getNextPicks } from "@/lib/skill";
 import { getStoryTray } from "@/lib/stories";
 import { createClient } from "@/lib/supabase/server";
@@ -36,28 +37,36 @@ const getFeedStats = cache(async (me: string | null) => {
   const myScore = me ? scores.get(me) : undefined;
   const myRank = me ? ranked.findIndex(([id]) => id === me) + 1 || null : null;
   const top = topIds.map((id) => ({ p: pmap.get(id)!, s: scores.get(id)! })).filter((x) => x.p);
-  return { drop, hot, myScore, myRank, top, online: pmap.size + 3 };
+  // A true number only: players with a GG score (there is no presence data, so no "online" count).
+  return { drop, hot, myScore, myRank, top, ranked: scores.size };
 });
 
-export async function FeedTicker({ me }: { me: string | null }) {
-  const { drop, hot, myScore, myRank, online } = await getFeedStats(me);
+/** Stat ticker plus, for a signed-in player without a score, the sealed Unranked strip (never a dash). */
+export async function FeedTicker({ me, steamLinked }: { me: string | null; steamLinked?: boolean }) {
+  const { drop, hot, myScore, myRank, ranked } = await getFeedStats(me);
   return (
-    <Ticker
-      items={[
-        { k: "GG score", v: myScore ? String(Math.round(myScore.score)) : "—", hot: true },
-        { k: "Rank", v: myRank ? `#${myRank}` : "—" },
-        { k: "Top", v: myScore?.percentile != null ? `${(100 - myScore.percentile).toFixed(1)}%` : "—" },
-        { k: "Next drop", v: `${drop.into}/${drop.per} gg` },
-        { k: "Players online", v: String(online) },
-        { k: "Hot", v: hot[0]?.name ?? "—" },
-      ]}
-    />
+    <>
+      <div className="-mx-4 mb-6 sm:mx-0">
+        <Ticker
+          items={[
+            { k: "GG score", v: myScore ? String(Math.round(myScore.score)) : null, hot: true },
+            { k: "Rank", v: myRank ? `#${myRank}` : null },
+            { k: "Top", v: myScore?.percentile != null ? `${(100 - myScore.percentile).toFixed(1)}%` : null },
+            { k: "Next drop", v: `${drop.into}/${drop.per} gg` },
+            ...(ranked >= COUNTER_FLOOR ? [{ k: "Ranked players", v: String(ranked) }] : []),
+            ...(hot[0] ? [{ k: "Hot", v: hot[0].name }] : []),
+          ]}
+        />
+      </div>
+      {/* Desktop: the rail card right beside it already shows the sealed score and its one CTA. */}
+      {me && !myScore && <Unranked variant="strip" mine steamLinked={steamLinked} className="-mt-2 mb-6 lg:hidden" />}
+    </>
   );
 }
 
-export async function FeedRail({ me, mine }: { me: string; mine: ProfileLite }) {
+export async function FeedRail({ me, mine, steamLinked }: { me: string; mine: ProfileLite; steamLinked?: boolean }) {
   const [{ drop, hot, myScore, myRank, top }, picks] = await Promise.all([getFeedStats(me), createClient().then((s) => getNextPicks(s, me, 3))]);
-  return <RightRail me={mine} mine={myScore} rank={myRank} drop={drop} top={top} games={hot} picks={picks} />;
+  return <RightRail me={mine} mine={myScore} rank={myRank} steamLinked={steamLinked} drop={drop} top={top} games={hot} picks={picks} />;
 }
 
 export async function FeedStories({ me, mine }: { me: string | null; mine: ProfileLite | null }) {

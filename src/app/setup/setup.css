@@ -1,12 +1,10 @@
 /* Player Setup motion (motion-designer). Every animation is off under prefers-reduced-motion:
    the static frame still says everything (score shown, caps shown, card face up). */
 
-/* Setup and the reveal are full screen: hide the app header and dock while they are mounted. */
+/* Setup and the reveal are full screen. The header and dock are hidden by the shared
+   full-screen flag (<HideChrome /> in page.tsx); here we only stop the page behind from scrolling. */
 body:has([data-gg-setup]) {
   overflow: hidden;
-}
-body:has([data-gg-setup]) :is(header, nav):not([data-gg-setup] *) {
-  display: none !important;
 }
 
 .su-root {
