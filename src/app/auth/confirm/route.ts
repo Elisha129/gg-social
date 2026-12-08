@@ -1,12 +1,12 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { safeNextPath } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 
 /** Landing point for the "confirm your email" link. */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
-  const rawNext = searchParams.get("next") ?? "/feed";
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/feed";
+  const next = safeNextPath(searchParams.get("next"));
   const supabase = await createClient();
 
   const code = searchParams.get("code");
