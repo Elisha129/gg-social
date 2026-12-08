@@ -36,6 +36,10 @@ export function PostCard({ post, myId, linkToPost = true, index = 0 }: { post: P
           <p className="mt-2 text-[15.5px] leading-relaxed break-words whitespace-pre-wrap text-frost/95" dir="auto">
             {post.body}
           </p>
+          {post.media_type === "image" && post.media_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={post.media_url} alt="" loading="lazy" className="mt-3 max-h-[520px] w-full rounded-2xl bg-void/40 object-cover ring-1 ring-frost/10" />
+          )}
 
           {post.game && (
             <Link

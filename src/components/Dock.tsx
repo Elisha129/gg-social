@@ -107,11 +107,11 @@ export function Dock({ me }: { me: ProfileLite | null }) {
 }
 
 const CREATE = [
-  { key: "post", title: "Post", hint: "A win, a tip, a take. Tag the game.", href: "/feed?compose=1", ready: true },
-  { key: "gp", title: "GP", hint: "A gameplay clip, up to 60 seconds.", href: null, ready: false },
+  { key: "post", title: "Post", hint: "A win, a tip, a take. Add an image, tag the game.", href: "/create?type=post", ready: true },
+  { key: "gp", title: "GP", hint: "A gameplay clip, up to 60 seconds.", href: "/create?type=gp", ready: true },
+  { key: "story", title: "Story", hint: "A photo or clip. Gone in 24 hours.", href: "/create?type=story", ready: true },
   { key: "onair", title: "On Air", hint: "Go live with your Twitch, YouTube or Kick stream.", href: "/onair", ready: true },
-  { key: "story", title: "Story", hint: "Gone in 24 hours.", href: null, ready: false },
-] as const;
+] as const satisfies readonly { key: string; title: string; hint: string; href: string | null; ready: boolean }[];
 
 function CreateSheet({ onClose }: { onClose: () => void }) {
   return (

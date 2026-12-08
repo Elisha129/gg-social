@@ -7,6 +7,7 @@ import { LikeButton } from "@/components/LikeButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { hydratePosts } from "@/lib/data";
 import { compact } from "@/lib/format";
+import { clock } from "@/lib/media";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost } from "@/lib/types";
 
@@ -109,7 +110,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
                           <span className="font-mono text-[11px] font-bold tracking-wider uppercase">{g.game.name}</span>
                         </Link>
                       )}
-                      {g.duration_s && <span className="num text-[11px] text-frost/70">0:{String(g.duration_s).padStart(2, "0")}</span>}
+                      {g.duration_s && <span className="num text-[11px] text-frost/70">{clock(Number(g.duration_s))}</span>}
                     </div>
                   </div>
                 </div>

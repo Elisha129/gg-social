@@ -1,0 +1,32 @@
+# Handoff: W1 Create flow (stories, GP upload, POST media, unified create) from W1 team (director-of-product, fe-eng-manager, be-media-pipeline + pm-stories, pm-gps, ux-designer-create, fe-stories, fe-create-upload) to qa-lead, appsec-lead
+
+- **Status:** done (code complete; browser screenshots with a live Supabase still needed)
+- **What I did:**
+  - **Unified create:** the dock "+" sheet now offers Post / GP / Story (plus On Air), all live, each opening `/create?type=…`. The `/create` page has a type picker, a drag-and-drop file zone, a preview, a caption, a game tag (required for GP when games exist) and submit. Suspended or banned players see a notice instead of the form.
+  - **GP upload:** the browser checks type, size (50 MB) and length before upload. Over 60 s is rejected with "This clip is 1:12. GP's can be 60 seconds max. Trim it and try again." WebM files that report an Infinity duration are handled. A cover-frame slider picks the thumbnail, grabbed as a JPEG of at most 720 px. Media goes straight from the browser to Supabase Storage (`media/<uid>/<kind>/<uuid>.<ext>`). The server action then checks the path, the duration, and the stored object's real content type and size through `storage.info()`. The DB check constraint is the last guard. A failed post removes the uploaded files.
+  - **POST with optional image** (10 MB, image types only). `PostCard` now renders the image.
+  - **Stories:** create (image or video of 60 s or less, 24 h expiry by the existing trigger). The ring row is wired to real data: players you follow plus you. Unseen rings sort first with the holo ring, seen ones get a hairline. Your circle opens your story, and the "+" adds one. The full-screen viewer at `/stories/[username]` has segmented progress bars and tap zones (left third goes back, the rest goes forward). Hold or Space pauses. It auto-advances (images 5 s, videos their own length) and moves on to the next player in the tray. Esc or X closes it, and arrow keys and desktop arrows work. Video can be unmuted. Seen state is written to `post_views` (never for your own). The owner sees a "seen" count, "+ Add" and Delete, which also removes the files.
+  - **Migration 0005:** the bucket and policies already existed in 0002, so they were not duplicated. 0005 adds the `posts_media_guard` trigger: player inserts must point `media_url`/`thumbnail_url` at their own folder of the `media` bucket, and POST's cannot carry video. Session-less seeds and migrations are exempt. It also adds `posts_story_length_check` (story video 60 s or less, NOT VALID so old rows stay) and two indexes (live stories, views by profile).
+- **Where it is:** branch `task1/w1`.
+  - New: `supabase/migrations/0005_create_flow.sql`, `src/lib/media.ts` (shared limits and path rules), `src/lib/stories.ts` (tray and per-player stories), `src/app/create/{page.tsx,CreateForm.tsx,actions.ts}`, `src/app/stories/[username]/{page.tsx,StoryViewer.tsx}`.
+  - Small edits to shared files: `src/components/Dock.tsx` (CREATE list only), `src/app/feed/page.tsx` (tray now from `getStoryTray`), `src/components/StoriesRow.tsx` (links and the `mine` prop, backward compatible), `src/components/PostCard.tsx` (image block), `src/app/gps/page.tsx` (duration shown as m:ss). `src/lib/types.ts` and `src/app/actions.ts` were not touched.
+- **How I checked it:**
+  - `npm run lint` is clean. `npx next build` passes, including `/create` and `/stories/[username]`.
+  - `next start` on :3101 with no keys: `/create`, `/stories/x` and `/feed` return 200 with the SetupNotice. The "URL and Key are required" server log is the same one existing pages print.
+  - Migrations 0001 to 0005 applied cleanly on a local PostgreSQL 16 with stubbed `auth`/`storage` schemas. SQL tests as a signed-in player:
+    - A story gets a 24 h expiry.
+    - Another player's folder or an outside URL is rejected.
+    - A 61 s GP is rejected and a 59.5 s GP is accepted.
+    - A 75 s story video is rejected.
+    - A video on a POST is rejected, and an image POST is accepted.
+    - A seed without a session is not blocked.
+  - Not checked: real uploads in a browser with Supabase (no project keys here).
+- **What the next owner needs to know:**
+  - The server cannot decode video, so `duration_s` is what the browser measured. The server action, the DB constraint and the bucket's 50 MB limit cap it, but a modified client could lie about a clip's length. A real fix is a server probe (an Edge Function with ffprobe) or Supabase video transforms. Recommend a ticket for `be-media-pipeline`.
+  - Files of posts deleted through the existing `deletePost` (in `src/app/actions.ts`) stay in Storage. `deleteStory` cleans up its own files. Expired stories' files also remain. Needs a cleanup job (cron or Edge Function).
+  - Stories are readable by any signed-in player by URL, matching the existing posts RLS. The tray only shows followed players. If the founders want follower-only stories, that is an RLS change.
+  - `post_views` read is open to all signed-in players (from 0002), so "who saw my story" is technically public. Privacy-counsel should confirm.
+  - The "Players online" ticker number on the feed changed slightly, because the tray no longer adds story authors to that profile lookup (it was a placeholder number anyway).
+  - The feed's inline composer stays text-only. The image path is `/create?type=post`.
+  - "Story" is still the working name (final name pending the founders, per pm-stories).
+- **Gates still needed:** QA (qa-lead): browser run with screenshots of create (all three kinds), the 60 s rejection, the ring and the viewer. Security (appsec-lead): uploads, storage path rules, the 0005 trigger. Accessibility (qa-visual-a11y). Brand (brand-guardian). T&S readiness (head-of-trust-safety): stories and GP's are new user content, and banned-word flagging depends on the existing posts trigger.
