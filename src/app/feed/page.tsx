@@ -12,6 +12,8 @@ import { onAirCutoff } from "@/lib/onair";
 import { getStoryTray } from "@/lib/stories";
 import { getNextPicks } from "@/lib/skill";
 import { Avatar } from "@/components/Avatar";
+import { EmptyState } from "@/components/EmptyState";
+import { Unranked } from "@/components/Unranked";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost, ProfileLite } from "@/lib/types";
 
@@ -34,7 +36,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   const [{ data: rows }, { data: games }, { data: mine }, storyTray, scores, drop, { data: tagged }, { data: onAir }] = await Promise.all([
     query,
     supabase.from("games").select("id, name").order("name"),
-    supabase.from("profiles").select(`${PROFILE_LITE}, status, ${STATUS_REASON}`).eq("id", me ?? "").maybeSingle(),
+    supabase.from("profiles").select(`${PROFILE_LITE}, status, steam_id64, ${STATUS_REASON}`).eq("id", me ?? "").maybeSingle(),
     getStoryTray(supabase, me),
     getScores(supabase),
     me ? getDropProgress(supabase, me) : Promise.resolve({ total: 0, per: 25, into: 0, left: 25 }),
@@ -77,15 +79,16 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
         <div className="-mx-4 mb-6 sm:mx-0">
           <Ticker
             items={[
-              { k: "GG score", v: myScore ? String(Math.round(myScore.score)) : "—", hot: true },
-              { k: "Rank", v: myRank ? `#${myRank}` : "—" },
-              { k: "Top", v: myScore?.percentile != null ? `${(100 - myScore.percentile).toFixed(1)}%` : "—" },
+              { k: "GG score", v: myScore ? String(Math.round(myScore.score)) : null, hot: true },
+              { k: "Rank", v: myRank ? `#${myRank}` : null },
+              { k: "Top", v: myScore?.percentile != null ? `${(100 - myScore.percentile).toFixed(1)}%` : null },
               { k: "Next drop", v: `${drop.into}/${drop.per} gg` },
               { k: "Players online", v: String(pmap.size + 3) },
-              { k: "Hot", v: hot[0]?.name ?? "—" },
+              ...(hot[0] ? [{ k: "Hot", v: hot[0].name }] : []),
             ]}
           />
         </div>
+        {me && mine && !myScore && <Unranked variant="strip" mine steamLinked={Boolean(mine.steam_id64)} className="-mt-2 mb-6" />}
 
         {live.length > 0 && (
           <section className="mb-6">
@@ -148,21 +151,16 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
           )}
 
           {posts.length === 0 ? (
-            <div className="py-20 text-center">
-              <p className="type-poster text-6xl">{tab === "following" ? "Queue's quiet." : "No posts yet."}</p>
-              <p className="mt-3 text-muted">
-                {tab === "following" ? (
-                  <>
-                    Follow some players to fill this up.{" "}
-                    <Link href="/search" className="text-frost underline underline-offset-4">
-                      Find players
-                    </Link>
-                  </>
-                ) : (
-                  "Be the first to post."
-                )}
-              </p>
-            </div>
+            tab === "following" ? (
+              <EmptyState
+                icon="feed"
+                title="Your feed is quiet."
+                body="Follow 3 players to fill it. Their posts land here first."
+                action={{ href: "/search", label: "Find players" }}
+              />
+            ) : (
+              <EmptyState icon="post" title="No posts yet." body="Be the first. Post a win, a tip or a take." action={{ href: "/create?type=post", label: "Write a post" }} />
+            )
           ) : (
             posts.map((p, i) => <PostCard key={p.id} post={p} myId={me} index={i} />)
           )}
@@ -174,6 +172,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
           me={mine as ProfileLite}
           mine={myScore}
           rank={myRank}
+          steamLinked={Boolean(mine.steam_id64)}
           drop={drop}
           top={topIds.map((id) => ({ p: pmap.get(id)!, s: scores.get(id)! })).filter((x) => x.p)}
           games={hot}

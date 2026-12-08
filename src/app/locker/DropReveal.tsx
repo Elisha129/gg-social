@@ -43,7 +43,7 @@ export function DropReveal({ drops }: { drops: Cosmetic[] }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="New drop">
+    <div data-fullscreen className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="New drop">
       <button type="button" aria-label="Close" onClick={finish} className="absolute inset-0 bg-void/85 backdrop-blur-md" />
       <div className="relative w-full max-w-sm text-center">
         <p className="eyebrow">

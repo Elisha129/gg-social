@@ -33,7 +33,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {isSupabaseConfigured ? (
           <>
             <PointerFx />
-            <Header />
+            {/* data-chrome: hidden during full-screen moments (see HideChrome). display: contents keeps the sticky header working. */}
+            <div data-chrome className="contents">
+              <Header />
+            </div>
             <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 sm:pt-8">
               <AccountGate>{children}</AccountGate>
             </main>

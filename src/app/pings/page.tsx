@@ -3,6 +3,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Avatar } from "@/components/Avatar";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { EmptyState } from "@/components/EmptyState";
+import { PageTitle } from "@/components/PageTitle";
+import { DropTip } from "@/components/Tips";
 import { acceptAlly, declineAlly } from "@/app/actions";
 import { getDropProgress, getPings, PROFILE_LITE, splitPings, type Ping } from "@/lib/data";
 import type { ProfileLite } from "@/lib/types";
@@ -56,10 +59,11 @@ export default async function PingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <p className="eyebrow">What happened while you played</p>
-      <h1 className="type-poster mt-2 text-8xl sm:text-[140px]">Pings<span className="text-holo">.</span></h1>
+      <PageTitle eyebrow="What happened while you played">
+        Pings<span className="text-holo">.</span>
+      </PageTitle>
 
-      <section className="relative mt-6 overflow-hidden rounded-[28px] p-6 ring-1 ring-frost/15" style={{ background: "linear-gradient(135deg, rgb(255 46 136 / .22), rgb(139 61 255 / .22) 50%, rgb(25 230 255 / .14))" }}>
+      <section className="relative mt-4 overflow-hidden rounded-[28px] p-5 sm:mt-6 sm:p-6 ring-1 ring-frost/15" style={{ background: "linear-gradient(135deg, rgb(255 46 136 / .22), rgb(139 61 255 / .22) 50%, rgb(25 230 255 / .14))" }}>
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-30 mix-blend-color-dodge [background:repeating-linear-gradient(115deg,rgb(255_255_255/.08)_0_1px,transparent_1px_6px)]" />
         <div className="relative flex items-center gap-5">
           <div className="relative grid size-24 shrink-0 place-items-center">
@@ -82,6 +86,7 @@ export default async function PingsPage() {
           </span>
         </div>
       </section>
+      <DropTip into={drop.into} per={drop.per} />
 
       {requests.length > 0 && (
         <section className="mt-8">
@@ -119,10 +124,13 @@ export default async function PingsPage() {
       )}
 
       {groups.length === 0 && requests.length === 0 ? (
-        <div className="py-16 text-center">
-          <p className="type-title text-4xl">No pings yet.</p>
-          <p className="mt-2 text-muted">Post something. The gg will come.</p>
-        </div>
+        <EmptyState
+          className="mt-8"
+          icon="pings"
+          title="No pings yet."
+          body="Pings arrive when players gg, follow or ALLY you. A GP is the fastest way to get one."
+          action={{ href: "/create?type=gp", label: "Post your first GP" }}
+        />
       ) : (
         groups.map((g) => (
           <section key={g.title} className="mt-8">

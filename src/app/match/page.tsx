@@ -6,7 +6,10 @@ import { AllyButton } from "@/components/AllyButton";
 import { Avatar } from "@/components/Avatar";
 import { FollowButton } from "@/components/FollowButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
-import { PROFILE_LITE } from "@/lib/data";
+import { EmptyState } from "@/components/EmptyState";
+import { PageTitle } from "@/components/PageTitle";
+import { RANK_HREF, Unranked } from "@/components/Unranked";
+import { getScores, PROFILE_LITE } from "@/lib/data";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
 
@@ -20,10 +23,14 @@ export default async function MatchPage() {
   if (!me) redirect("/login?next=/match");
   const supabase = await createClient();
 
-  const [rivalsRes, matesRes] = await Promise.all([
+  const [rivalsRes, matesRes, myScores, { data: mine }] = await Promise.all([
     supabase.rpc("match_rivals", { target: me, lim: 12 }),
     supabase.rpc("match_teammates", { target: me, lim: 12 }),
+    getScores(supabase, [me]),
+    supabase.from("profiles").select("steam_id64").eq("id", me).maybeSingle(),
   ]);
+  const ranked = myScores.has(me);
+  const steamLinked = Boolean(mine?.steam_id64);
   const rivals = (rivalsRes.data ?? []) as Rival[];
   const mates = (matesRes.data ?? []) as Mate[];
   const ids = [...new Set([...rivals.map((r) => r.profile_id), ...mates.map((m) => m.profile_id)])];
@@ -57,16 +64,27 @@ export default async function MatchPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <p className="eyebrow">Rivals · teammates</p>
-      <h1 className="type-poster mt-2 text-8xl sm:text-[140px]">
-        Match <span className="text-holo">up.</span>
-      </h1>
-      <p className="mt-3 max-w-prose text-muted">
+      <PageTitle eyebrow="Rivals · teammates" accent="up.">
+        Match
+      </PageTitle>
+      <p className="mt-3 hidden max-w-prose text-muted sm:block">
         Rivals play your game at your level. Teammates share your platform and games, and are strong where you are not. Built from GG scores, games and
         platforms.
       </p>
+      {!ranked && rivals.length > 0 && <Unranked variant="strip" mine steamLinked={steamLinked} className="mt-5" />}
 
-      <Section title="Rivals" sub="Same game, closest skill" empty={rivals.length === 0}>
+      <Section
+        title="Rivals"
+        sub="Same game, closest skill"
+        empty={
+          rivals.length === 0 &&
+          (ranked ? (
+            <EmptyState compact icon="match" title="No rivals yet." body="Add the games you play so we can find players at your level." action={{ href: "/settings", label: "Add your games" }} />
+          ) : (
+            <EmptyState compact icon="match" title="No rivals yet." body="Rivals are matched on GG score. Get yours to meet them." action={{ href: RANK_HREF, label: "Get ranked" }} />
+          ))
+        }
+      >
         {rivals.map((r, i) => {
           const p = pmap.get(r.profile_id);
           if (!p) return null;
@@ -89,7 +107,15 @@ export default async function MatchPage() {
         })}
       </Section>
 
-      <Section title="Teammates" sub="Same platform, complementary" empty={mates.length === 0}>
+      <Section
+        title="Teammates"
+        sub="Same platform, complementary"
+        empty={
+          mates.length === 0 && (
+            <EmptyState compact icon="match" title="No teammates yet." body="Add your platforms and games so we can find your squad." action={{ href: "/settings", label: "Add platforms" }} />
+          )
+        }
+      >
         {mates.map((m, i) => {
           const p = pmap.get(m.profile_id);
           if (!p) return null;
@@ -110,21 +136,15 @@ export default async function MatchPage() {
   );
 }
 
-function Section({ title, sub, empty, children }: { title: string; sub: string; empty: boolean; children: React.ReactNode }) {
+function Section({ title, sub, empty, children }: { title: string; sub: string; empty: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="mt-12">
-      <div className="flex items-end justify-between">
-        <h2 className="type-poster text-5xl">{title}</h2>
+    <section className="mt-10 sm:mt-12">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+        <h2 className="type-poster text-4xl sm:text-5xl">{title}</h2>
         <span className="eyebrow">{sub}</span>
       </div>
       {empty ? (
-        <p className="mt-4 text-sm text-muted">
-          No matches yet.{" "}
-          <Link href="/settings" className="text-frost underline underline-offset-4">
-            Add your games and platforms, or link Steam
-          </Link>
-          .
-        </p>
+        <div className="mt-4">{empty}</div>
       ) : (
         <ul className="mt-5 grid gap-3 sm:grid-cols-2">{children}</ul>
       )}

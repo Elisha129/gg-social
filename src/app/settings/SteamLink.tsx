@@ -33,9 +33,9 @@ export function SteamLink({ steamId, syncedAt }: { steamId: string | null; synce
     });
 
   return (
-    <section className="panel space-y-4" aria-labelledby="steam-h">
+    <section data-spot className="glass space-y-4 rounded-[28px] p-5 sm:p-6" aria-labelledby="steam-h">
       <div className="flex items-baseline justify-between">
-        <h2 id="steam-h" className="cap">
+        <h2 id="steam-h" className="eyebrow">
           Steam
         </h2>
         {steamId && <span className="num text-xs text-cyan">LINKED</span>}

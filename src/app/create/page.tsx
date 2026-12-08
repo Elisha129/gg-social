@@ -6,6 +6,7 @@ import type { CreateKind } from "@/lib/media";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
 import { CreateForm } from "./CreateForm";
+import { PageTitle } from "@/components/PageTitle";
 
 export const metadata: Metadata = { title: "Create" };
 
@@ -26,11 +27,10 @@ export default async function CreatePage({ searchParams }: PageProps<"/create">)
 
   return (
     <div className="mx-auto max-w-2xl">
-      <p className="eyebrow">Create</p>
-      <h1 className="type-poster mt-2 text-7xl sm:text-[112px]">
-        Drop <span className="text-holo">it.</span>
-      </h1>
-      <div className="mt-8">
+      <PageTitle eyebrow="Create" accent="it.">
+        Drop
+      </PageTitle>
+      <div className="mt-5 sm:mt-8">
         {blocked ? (
           <div className="glass space-y-2 rounded-[22px] p-5" role="status">
             <p className="eyebrow text-cyan">{mine.status === "banned" ? "Account banned" : "Account suspended"}</p>
