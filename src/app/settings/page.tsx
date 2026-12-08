@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { Game, Platform, Profile } from "@/lib/types";
 import { ProfileForm } from "./ProfileForm";
+import { SteamLink } from "./SteamLink";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -36,6 +37,7 @@ export default async function SettingsPage() {
         gpGames={(gpGames.data ?? []).map((g) => g.game_id as number)}
         usernameNextChange={(nextChange.data as { next: string } | null)?.next ?? null}
       />
+      <SteamLink steamId={profile.data.steam_id64} syncedAt={(profile.data as { steam_synced_at?: string | null }).steam_synced_at ?? null} />
     </div>
   );
 }

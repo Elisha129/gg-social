@@ -13,6 +13,9 @@ import { PostCard } from "@/components/PostCard";
 import { ScoreRing } from "@/components/ScoreRing";
 import { Sparkline } from "@/components/Sparkline";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
+import { NextGamePick } from "@/components/NextGamePick";
+import { SkillBreakdown } from "@/components/SkillBreakdown";
+import { getNextPicks, getOverallDetail, getPlayerGameScores } from "@/lib/skill";
 import { getDropProgress, getScores, hydratePosts } from "@/lib/data";
 import { compact } from "@/lib/format";
 import { isOnAir } from "@/lib/onair";
@@ -60,6 +63,12 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
     me && !isMe
       ? supabase.from("allies").select("requester_id, status").or(`and(requester_id.eq.${me},addressee_id.eq.${profile.id}),and(requester_id.eq.${profile.id},addressee_id.eq.${me})`).maybeSingle()
       : Promise.resolve({ data: null }),
+  ]);
+  // W4: per-game skill, persistence and next game pick.
+  const [gameScores, overallDetail, picks] = await Promise.all([
+    getPlayerGameScores(supabase, profile.id),
+    getOverallDetail(supabase, profile.id),
+    isMe ? getNextPicks(supabase, profile.id) : Promise.resolve([]),
   ]);
   const allyState = !bond.data ? "none" : bond.data.status === "accepted" ? "allies" : bond.data.requester_id === me ? "sent" : "received";
   const onAir = isOnAir(profile.on_air_since) && profile.on_air_url;
@@ -181,6 +190,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
               ))}
             </div>
           </section>
+
+          <SkillBreakdown games={gameScores} persistence={overallDetail?.persistence ?? null} isMe={isMe} />
+          {isMe && <NextGamePick picks={picks} />}
 
           {isMe && (
             <section data-spot className="glass mt-3 flex items-center gap-4 rounded-[28px] px-5 py-4">
