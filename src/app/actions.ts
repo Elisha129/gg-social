@@ -11,6 +11,7 @@ import { createClient, getUserId } from "@/lib/supabase/server";
 export type FormState = { ok?: boolean; error?: string; message?: string };
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+const OFFICIAL_TOKEN = "gg";
 
 async function requireUser() {
   const id = await getUserId();
@@ -269,7 +270,8 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
   const username = String(form.get("username") ?? "").trim().toLowerCase();
   const displayName = String(form.get("display_name") ?? "").trim().slice(0, 40);
   const bio = String(form.get("bio") ?? "").trim().slice(0, 280) || null;
-  if (!USERNAME_RE.test(username))
+  // "gg" is the official account's token. The database refuses it for anyone else (reserved).
+  if (!USERNAME_RE.test(username) && username !== OFFICIAL_TOKEN)
     return { error: "G Token: 3 to 20 characters, lowercase letters, numbers or _." };
   if (!displayName) return { error: "Pick a display name." };
 
