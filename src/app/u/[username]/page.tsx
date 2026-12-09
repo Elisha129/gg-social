@@ -15,6 +15,7 @@ import { OnAirPlayer } from "@/components/OnAir";
 import { GameArt } from "@/components/GameArt";
 import { PlayerCard } from "@/components/PlayerCard";
 import { PostCard } from "@/components/PostCard";
+import { PlatformChip } from "@/components/PlatformChip";
 import { ScoreRing } from "@/components/ScoreRing";
 import { Sparkline } from "@/components/Sparkline";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -66,7 +67,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
     supabase.from("post_feed").select("*").eq("kind", tab === "gps" ? "gp" : "post").eq("author_id", profile.id).order("created_at", { ascending: false }).limit(30),
     me && !isMe ? supabase.from("follows").select("follower_id").eq("follower_id", me).eq("following_id", profile.id).maybeSingle() : Promise.resolve({ data: null }),
     me && !isMe ? supabase.from("follows").select("follower_id").eq("follower_id", profile.id).eq("following_id", me).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from("profile_games").select("games(id, name)").eq("profile_id", profile.id),
+    supabase.from("profile_games").select("platform_id, games(id, name, cover_url)").eq("profile_id", profile.id),
     getScores(supabase),
     getDropProgress(supabase, profile.id),
     supabase.from("posts").select("id").eq("author_id", profile.id).limit(500),
@@ -89,7 +90,12 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const platformList = ((platforms.data ?? []) as unknown as PlatformRow[]).filter((p) => p.platforms).sort((a, b) => a.platforms!.sort - b.platforms!.sort);
   const favList = ((favs.data ?? []) as unknown as FavRow[]).filter((f) => f.games).map((f) => f.games!);
   const favIds = new Set(favList.map((g) => g.id));
-  const playList = ((plays.data ?? []) as unknown as { games: { id: number; name: string } | null }[]).map((p) => p.games!).filter((g) => g && !favIds.has(g.id));
+  type PlayRow = { platform_id: string | null; games: { id: number; name: string; cover_url: string | null } | null };
+  const playRows = ((plays.data ?? []) as unknown as PlayRow[]).filter((p) => p.games);
+  // Where this player plays each game (0012): every game on the shelf carries a platform tag.
+  const platOf = new Map(playRows.map((p) => [p.games!.id, p.platform_id]));
+  const coverOf = new Map(playRows.map((p) => [p.games!.id, p.games!.cover_url]));
+  const playList = playRows.map((p) => p.games!).filter((g) => !favIds.has(g.id));
   const loadout = await loadoutP;
   const nameLook = nameStyle(loadout.name_color);
   const postViews = await hydratePosts(supabase, (posts.data ?? []) as FeedPost[], me);
@@ -99,7 +105,9 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const typeLabel = score?.player_type === "skilled" ? "Skilled" : score?.player_type === "persistent" ? "Persistent" : null;
   // Main game from Player Setup (0010) first, then the old fallbacks.
   const mainId = (profile as { main_game_id?: number | null }).main_game_id;
-  const mainName = [...favList, ...playList].find((g) => g.id === mainId)?.name ?? favList[0]?.name ?? playList[0]?.name ?? null;
+  const mainEntry = [...favList, ...playList].find((g) => g.id === mainId) ?? favList[0] ?? playList[0] ?? null;
+  const mainName = mainEntry?.name ?? null;
+  const mainPlatform = mainEntry ? (platOf.get(mainEntry.id) ?? null) : null;
   // Banner art still needs a seed; the "Main" chip only ever names a real game.
   const mainGame = mainName ?? profile.username;
 
@@ -124,18 +132,16 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
     <div className="mx-auto max-w-6xl">
       {/* Cinematic banner */}
       <section className="relative -mx-4 -mt-6 h-56 overflow-hidden sm:mx-0 sm:mt-0 sm:h-80 sm:rounded-[32px]">
-        <GameArt name={mainGame} label={false} className="absolute inset-0 size-full scale-110 opacity-90" />
+        <GameArt name={mainGame} cover={mainEntry ? coverOf.get(mainEntry.id) : null} label={false} className="absolute inset-0 size-full scale-110 opacity-90" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_20%,rgb(8_7_15/.65)_70%,#08070f)]" />
         <div className="absolute inset-0 bg-[radial-gradient(60%_80%_at_85%_10%,rgb(255_46_136/.25),transparent_70%)]" />
         <BackgroundLayer bg={loadout.background} className="opacity-60 mix-blend-screen" />
         <EffectLayer effect={loadout.effect} />
-        <p aria-hidden className="type-outline absolute -right-4 -bottom-6 text-[140px] whitespace-nowrap select-none sm:text-[240px]">
-          {profile.username}
-        </p>
         {mainName ? (
           <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-void/50 px-3 py-1.5 backdrop-blur-md sm:top-6 sm:left-6">
             <span className="live-dot size-1.5 rounded-full bg-cyan" />
             <span className="font-mono text-[10px] tracking-[0.2em] text-frost/85 uppercase">Main · {mainName}</span>
+            {mainPlatform && <PlatformChip id={mainPlatform} />}
           </div>
         ) : (
           isMe && (
@@ -240,7 +246,13 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                   <CountUp value={drop.total} className="num mt-2 block text-5xl leading-none" />
                   <p className="mt-2 text-xs text-muted">last 14 days</p>
                 </div>
-                <Sparkline data={ggSeries} className="h-16 w-1/2" />
+                {drop.total > 0 || !isMe ? (
+                  <Sparkline data={ggSeries} className="h-16 w-1/2" />
+                ) : (
+                  <Link href="/create?type=post" className="max-w-[55%] text-right text-sm text-frost/85 hover:text-frost">
+                    Post a clip or a take. Every gg you get counts toward your next drop. <span className="font-bold text-cyan">Post →</span>
+                  </Link>
+                )}
               </div>
               {[
                 { label: "Followers", value: followers.count ?? 0 },
@@ -298,10 +310,10 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                     <BottleCap key={p.platforms!.id} tone="platform" mark={monogram(p.platforms!.name)} label={p.platforms!.name} sub={p.handle ?? undefined} />
                   ))}
                   {favList.map((g) => (
-                    <BottleCap key={g.id} mark={monogram(g.name)} label={g.name} sub="main" game={g.name} />
+                    <BottleCap key={g.id} mark={monogram(g.name)} label={g.name} sub="main" game={g.name} cover={coverOf.get(g.id)} platform={platOf.get(g.id)} />
                   ))}
                   {playList.map((g) => (
-                    <BottleCap key={g.id} mark={monogram(g.name)} label={g.name} game={g.name} />
+                    <BottleCap key={g.id} mark={monogram(g.name)} label={g.name} game={g.name} cover={coverOf.get(g.id)} platform={platOf.get(g.id)} />
                   ))}
                 </ul>
                 {/* the shelf itself */}

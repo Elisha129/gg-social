@@ -2,7 +2,7 @@ import { Avatar } from "./Avatar";
 import { Badge, BackgroundLayer, EffectLayer, Frame, nameStyle } from "./Cosmetics";
 import { HoloCard } from "./HoloCard";
 import { Logo } from "./Logo";
-import { SealedValue, Unranked } from "./Unranked";
+import { Unranked } from "./Unranked";
 import type { Loadout } from "@/lib/cosmetics";
 import type { ProfileLite } from "@/lib/types";
 
@@ -79,7 +79,12 @@ export function PlayerCard({
             ).map(([k, v]) => (
               <div key={k}>
                 <p className="font-mono text-[9px] tracking-[0.2em] text-frost/55 uppercase">{k}</p>
-                <p className="num text-base text-frost">{v ?? <SealedValue className="w-10" />}</p>
+                {v != null ? (
+                  <p className="num text-base text-frost">{v}</p>
+                ) : (
+                  // Words, not a striped placeholder: says what unlocks the number.
+                  <p className="pt-1 text-[11px] leading-tight font-bold text-frost/60">{mine && !steamLinked ? "Link Steam" : "After sync"}</p>
+                )}
               </div>
             ))}
           </div>

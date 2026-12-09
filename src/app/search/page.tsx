@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PinnedMe } from "@/components/PinnedMe";
 import { Avatar } from "@/components/Avatar";
 import { GameArt } from "@/components/GameArt";
+import { PlatformChip } from "@/components/PlatformChip";
 import { EmptyState, type EmptyIcon } from "@/components/EmptyState";
 import { PageTitle } from "@/components/PageTitle";
 import { RANK_HREF, Unranked } from "@/components/Unranked";
@@ -93,7 +94,20 @@ async function Players({ q, me }: { q: string; me: string | null }) {
     : query.not("token_claimed_at", "is", null).order("created_at", { ascending: false });
   const { data } = await query;
   const players = ((data ?? []) as ProfileLite[]).filter((p) => p.id !== me);
-  const scores = await getScores(supabase, players.map((p) => p.id));
+  const ids = players.map((p) => p.id);
+  const [scores, mains, plays] = await Promise.all([
+    getScores(supabase, ids),
+    ids.length ? supabase.from("profiles").select("id, main_game_id").in("id", ids) : Promise.resolve({ data: [] as { id: string; main_game_id: number | null }[] }),
+    ids.length ? supabase.from("profile_games").select("profile_id, game_id, platform_id, games(name)").in("profile_id", ids) : Promise.resolve({ data: [] }),
+  ]);
+  // Main game + platform per player, so a row says what they play and where.
+  const mainOf = new Map((mains.data ?? []).map((r) => [r.id as string, r.main_game_id as number | null]));
+  type Play = { profile_id: string; game_id: number; platform_id: string | null; games: { name: string } | null };
+  const playOf = new Map<string, Play>();
+  for (const r of (plays.data ?? []) as unknown as Play[]) {
+    const cur = playOf.get(r.profile_id);
+    if (!cur || mainOf.get(r.profile_id) === r.game_id) playOf.set(r.profile_id, r);
+  }
   if (!players.length)
     return q ? (
       <Empty icon="search" line={`No players match "${q}".`} sub="Check the G TOKEN spelling, or browse who's new." action={{ href: "/search?tab=players", label: "See new players" }} />
@@ -106,6 +120,7 @@ async function Players({ q, me }: { q: string; me: string | null }) {
       <ul className="grid gap-2 sm:grid-cols-2">
         {players.map((p, i) => {
           const s = scores.get(p.id);
+          const play = playOf.get(p.id);
           return (
             <li key={p.id} className="reveal" style={{ ["--i" as string]: i }}>
               <Link href={`/u/${p.username}`} data-spot className="glass flex items-center gap-3 rounded-[22px] p-3.5 hover:bg-frost/5">
@@ -116,6 +131,12 @@ async function Players({ q, me }: { q: string; me: string | null }) {
                     {p.is_verified && <VerifiedBadge />}
                   </span>
                   <span className="block truncate font-mono text-xs text-muted">@{p.username}</span>
+                  {play?.games && (
+                    <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-frost/80">
+                      <span className="truncate">{play.games.name}</span>
+                      {play.platform_id && <PlatformChip id={play.platform_id} />}
+                    </span>
+                  )}
                 </span>
                 {s && (
                   <span className="text-right">
@@ -134,19 +155,20 @@ async function Players({ q, me }: { q: string; me: string | null }) {
 
 async function Games({ q }: { q: string }) {
   const supabase = await createClient();
-  let query = supabase.from("games").select("id, name").order("name").limit(60);
+  let query = supabase.from("games").select("id, name, cover_url, game_platforms(platform_id)").order("name").limit(60);
   if (q) query = query.ilike("name", `%${q}%`);
   const [{ data: games }, { data: plays }] = await Promise.all([query, supabase.from("profile_games").select("game_id").limit(5000)]);
   const counts = new Map<number, number>();
   for (const r of plays ?? []) counts.set(r.game_id, (counts.get(r.game_id) ?? 0) + 1);
-  const list = (games ?? []).sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
+  type G = { id: number; name: string; cover_url: string | null; game_platforms: { platform_id: string }[] | null };
+  const list = ((games ?? []) as unknown as G[]).sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
   if (!list.length) return <Empty icon="search" line={`No games match "${q}".`} sub="Try a shorter name, like part of the title." action={{ href: "/search?tab=games", label: "All games" }} />;
   return (
     <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
       {list.map((g, i) => (
         <li key={g.id}>
           <Link href={`/search?game=${g.id}`} className="group press relative block aspect-[3/4] overflow-hidden rounded-[22px] ring-1 ring-frost/10">
-            <GameArt name={g.name} label={false} className="absolute inset-0 size-full transition-transform duration-700 ease-[var(--ease-out)] group-hover:scale-110" />
+            <GameArt name={g.name} cover={g.cover_url} label={false} className="absolute inset-0 size-full transition-transform duration-700 ease-[var(--ease-out)] group-hover:scale-110" />
             <span className="absolute inset-0 bg-gradient-to-t from-void via-void/30 to-transparent" />
             <span className="absolute top-3 left-3 font-mono text-[11px] text-frost/70">{String(i + 1).padStart(2, "0")}</span>
             <span className="absolute inset-x-3 bottom-3">
@@ -155,6 +177,12 @@ async function Games({ q }: { q: string }) {
                 <span className="live-dot size-1.5 rounded-full bg-cyan" />
                 {compact(counts.get(g.id) ?? 0)} players
               </span>
+              {(g.game_platforms?.length ?? 0) > 0 && (
+                <span className="mt-2 flex flex-wrap gap-1">
+                  {g.game_platforms!.slice(0, 4).map((r) => <PlatformChip key={r.platform_id} id={r.platform_id} />)}
+                  {g.game_platforms!.length > 4 && <span className="font-mono text-[9px] text-muted">+{g.game_platforms!.length - 4}</span>}
+                </span>
+              )}
             </span>
           </Link>
         </li>

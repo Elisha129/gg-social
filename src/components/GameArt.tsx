@@ -1,11 +1,15 @@
 import { hash, hueOf, rng } from "@/lib/art";
+import { coverFor } from "@/lib/game-covers";
+import { CoverImg } from "./CoverImg";
 
 /**
  * Generative cover art for a game (no licensed key art needed):
  * a seeded composition of light beams, rings and a horizon in the game's hue,
  * with the game's monogram set big. Same game -> same art everywhere.
  */
-export function GameArt({ name, className = "", label = true }: { name: string; className?: string; label?: boolean }) {
+export function GameArt({ name, className = "", label = true, cover }: { name: string; className?: string; label?: boolean; cover?: string | null }) {
+  // Real key art when we have it (Steam header); the generated art stays underneath as the fallback.
+  const src = cover ?? coverFor(name);
   const seed = hash(name);
   const r = rng(seed);
   const h = hueOf(name);
@@ -14,8 +18,9 @@ export function GameArt({ name, className = "", label = true }: { name: string; 
   const mono = name.replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 3).toUpperCase();
   const beams = Array.from({ length: 5 }, () => ({ x: r() * 200, w: 6 + r() * 28, o: 0.08 + r() * 0.22, a: -30 + r() * 60 }));
   const rings = Array.from({ length: 3 }, () => ({ cx: 40 + r() * 120, cy: 30 + r() * 80, rr: 20 + r() * 70 }));
-  return (
-    <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" className={className} role="img" aria-label={name}>
+  const svgClass = src ? "absolute inset-0 size-full" : className;
+  const art = (
+    <svg viewBox="0 0 200 200" preserveAspectRatio="xMidYMid slice" className={svgClass} role="img" aria-label={name}>
       <defs>
         <linearGradient id={`${id}b`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={`hsl(${h} 80% 30%)`} />
@@ -46,5 +51,13 @@ export function GameArt({ name, className = "", label = true }: { name: string; 
         </text>
       )}
     </svg>
+  );
+  if (!src) return art;
+  // Generated art underneath, real cover on top (it removes itself if it fails to load).
+  return (
+    <span className={`block overflow-hidden ${/\b(absolute|fixed|relative)\b/.test(className) ? "" : "relative"} ${className}`}>
+      {art}
+      <CoverImg src={src} />
+    </span>
   );
 }
