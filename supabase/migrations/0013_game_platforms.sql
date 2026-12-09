@@ -1,9 +1,9 @@
--- 0012: games are linked to the platforms they run on (founder meeting 08/12/2026: "no game is tagged with a platform").
+-- 0013: games are linked to the platforms they run on (founder meeting 08/12/2026: "no game is tagged with a platform").
 -- * game_platforms: which platforms each game is on (public read, admin write).
 -- * profile_games.platform_id: where THIS player plays the game; filled automatically from the
 --   player's own platforms, so every saved game carries a game + platform tag.
 -- * games.cover_url: Steam header art for games with a Steam app id (the UI falls back to generated art).
--- Safe to run once on a DB at 0011. No DROP statements.
+-- Safe to run once on a DB at 0012. No DROP statements.
 
 create table if not exists public.game_platforms (
   game_id     bigint not null references public.games (id) on delete cascade,
@@ -14,6 +14,9 @@ create index if not exists game_platforms_platform_idx on public.game_platforms 
 alter table public.game_platforms enable row level security;
 create policy "read" on public.game_platforms for select using (true);
 -- Writes only through the service role / SQL editor (no policy for authenticated).
+-- Explicit grants: on the live project new tables don't always get the default ones (see 0012).
+grant select on table public.game_platforms to anon, authenticated;
+grant all on table public.game_platforms to service_role;
 
 -- Starter catalogue, by slug so it works whatever the game ids are.
 insert into public.game_platforms (game_id, platform_id)
