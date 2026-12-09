@@ -1,3 +1,4 @@
+import { signOut } from "@/app/actions";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { PageTitle } from "@/components/PageTitle";
@@ -60,6 +61,17 @@ export default async function SettingsPage() {
         <SteamLink steamId={profile.data.steam_id64} syncedAt={(profile.data as { steam_synced_at?: string | null }).steam_synced_at ?? null} />
         <ProRequest isPro={profile.data.is_verified} last={(proReq ?? null) as ProRequestInfo} />
       </ProfileForm>
+      <section aria-labelledby="account-h" className="glass mt-8 flex flex-wrap items-center justify-between gap-4 rounded-[24px] p-5">
+        <div>
+          <h2 id="account-h" className="font-display text-xl font-black uppercase" style={{ fontStretch: "80%" }}>
+            Account
+          </h2>
+          <p className="text-sm text-muted">Log out of GG on this device.</p>
+        </div>
+        <form action={signOut}>
+          <button className="btn-ghost min-h-11 px-6">Log out</button>
+        </form>
+      </section>
     </div>
   );
 }

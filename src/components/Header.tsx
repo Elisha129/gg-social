@@ -4,6 +4,7 @@ import { countPingsToday } from "@/lib/data";
 import { countUnseenDrops } from "@/lib/loadout";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
+import { signOut } from "@/app/actions";
 import { Dock } from "./Dock";
 import { LinkPending } from "./LinkPending";
 import { Logo } from "./Logo";
@@ -63,6 +64,14 @@ export async function Header() {
               Settings
               <LinkPending />
             </Link>
+            <form action={signOut}>
+              <button aria-label="Log out" title="Log out" className={`${NAV} text-muted hover:text-frost`}>
+                <svg viewBox="0 0 20 20" className="size-4" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M8 4H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3M13 14l4-4-4-4M17 10H8" />
+                </svg>
+                <span className="hidden sm:inline">Log out</span>
+              </button>
+            </form>
           </nav>
         </div>
       </header>
