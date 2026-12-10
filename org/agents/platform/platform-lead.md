@@ -36,6 +36,7 @@ across every game and platform (tagline: Every game. One rank.). Team mission: K
 - `dba` (Database Administrator)
 - `finops` (FinOps Analyst)
 - `dev-environment-engineer` (Developer Environment Engineer)
+- `automation-architect` (Automation Architect)
 
 ## Hand off to
 - `devops-vercel` (DevOps Engineer, Vercel)

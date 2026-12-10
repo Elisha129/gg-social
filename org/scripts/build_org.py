@@ -18,7 +18,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 ORG = ROOT / "org"
 ROSTER = ORG / "roster"
-EXPECTED = 150
+EXPECTED = 155
 
 
 def load():

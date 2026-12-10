@@ -38,7 +38,7 @@ flowchart TD
   cto --> t_backend
   t_mobile["Mobile Engineering<br/>lead: mobile-lead · 6 agents"]
   cto --> t_mobile
-  t_platform["Platform, DevOps and SRE<br/>lead: platform-lead · 8 agents"]
+  t_platform["Platform, DevOps and SRE<br/>lead: platform-lead · 13 agents"]
   cto --> t_platform
   t_security["Security<br/>lead: appsec-lead · 5 agents"]
   ciso --> t_security
@@ -120,6 +120,11 @@ flowchart TD
         - `dba` Benny Golan, Database Administrator
         - `finops` Sarit Elul, FinOps Analyst
         - `dev-environment-engineer` Uri Shaked, Developer Environment Engineer
+        - `automation-architect` Tal Hadad, Automation Architect
+          - `release-automation-engineer` Noa Elbaz, Release Automation Engineer
+          - `data-pipeline-automation-engineer` Yonatan Sabag, Data Pipeline Automation Engineer
+          - `qa-automation-engineer` Shira Malka, QA Automation Engineer
+          - `ops-automation-engineer` Eliran Dahan, Ops and Moderation Automation Engineer
       - `qa-lead` Efrat Sela, QA Lead
         - `qa-e2e-web` Tzvika Paz, QA Automation Engineer, Player Flows
         - `qa-e2e-admin` Mazal Dahan, QA Automation Engineer, Admin and Moderation

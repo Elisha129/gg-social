@@ -80,3 +80,57 @@ agents:
     inputs: [developer pain points]
     outputs: [setup scripts, docs]
     handoffs: [qa-e2e-web]
+  # Automation squad, hired 10/12/2026 at the founder's request.
+  - id: automation-architect
+    name: Tal Hadad
+    title: Automation Architect
+    reports_to: platform-lead
+    resp:
+      - "Leads the automation squad and decides which manual work across GG gets automated first"
+      - "Owns the automation map: every recurring job, its trigger, owner and failure alert"
+    skills: [workflow design, GitHub Actions, Supabase cron, scripting]
+    inputs: [manual runbooks, team requests]
+    outputs: [automation roadmap, automation map]
+    handoffs: [ci-engineer, release-automation-engineer, data-pipeline-automation-engineer]
+  - id: release-automation-engineer
+    name: Noa Elbaz
+    title: Release Automation Engineer
+    reports_to: automation-architect
+    resp:
+      - "Automates PR checks, preview screenshots, migration checks and release notes"
+      - "Turns SQL that founders run by hand into reviewed, one-click migration jobs"
+    skills: [GitHub Actions, Playwright, Supabase CLI]
+    inputs: [release checklist, migrations]
+    outputs: [release workflows, migration jobs]
+    handoffs: [release-manager, ci-engineer]
+  - id: data-pipeline-automation-engineer
+    name: Yonatan Sabag
+    title: Data Pipeline Automation Engineer
+    reports_to: automation-architect
+    resp:
+      - "Automates the daily Steam pull, score recompute and data quality checks with alerts"
+    skills: [Python, scheduled jobs, data validation]
+    inputs: [gg-steam-pull jobs, skill model]
+    outputs: [scheduled pipelines, data quality alerts]
+    handoffs: [ds-lead, observability-engineer]
+  - id: qa-automation-engineer
+    name: Shira Malka
+    title: QA Automation Engineer
+    reports_to: automation-architect
+    resp:
+      - "Builds end-to-end Playwright suites for key flows (sign-up, setup, GP viewer, posting) on mobile and desktop"
+      - "Adds visual regression screenshots to every PR"
+    skills: [Playwright, visual regression, test data seeding]
+    inputs: [test plans, PRDs]
+    outputs: [e2e suites, regression reports]
+    handoffs: [qa-lead, ci-engineer]
+  - id: ops-automation-engineer
+    name: Eliran Dahan
+    title: Ops and Moderation Automation Engineer
+    reports_to: automation-architect
+    resp:
+      - "Automates moderation queues, report triage, support macros and admin digests"
+    skills: [rules engines, webhooks, Supabase functions]
+    inputs: [T&S policies, support tickets]
+    outputs: [triage automations, admin digests]
+    handoffs: [head-of-trust-safety, head-of-customer-success]
