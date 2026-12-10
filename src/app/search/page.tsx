@@ -12,6 +12,7 @@ import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { cleanSearch, getScores, hydratePosts, PROFILE_LITE } from "@/lib/data";
 import { compact, num } from "@/lib/format";
 import { getGameRanking, getRankedGames } from "@/lib/skill";
+import { isOfficial } from "@/lib/official";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost, ProfileLite } from "@/lib/types";
 
@@ -120,7 +121,8 @@ async function Players({ q, me }: { q: string; me: string | null }) {
       <ul className="grid gap-2 sm:grid-cols-2">
         {players.map((p, i) => {
           const s = scores.get(p.id);
-          const play = playOf.get(p.id);
+          // The official account is the platform, not a player: no game line.
+          const play = isOfficial(p) ? undefined : playOf.get(p.id);
           return (
             <li key={p.id} className="reveal" style={{ ["--i" as string]: i }}>
               <Link href={`/u/${p.username}`} data-spot className="glass flex items-center gap-3 rounded-[22px] p-3.5 hover:bg-frost/5">

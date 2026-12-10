@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { dismissStep } from "@/app/setup/actions";
 import { STEP_LABEL } from "@/lib/setup";
+import { OFFICIAL_TOKEN } from "@/lib/official";
 import { finishCardState, getProgress } from "@/lib/setup-server";
+import { getUserId } from "@/lib/supabase/server";
 import type { createClient } from "@/lib/supabase/server";
 
 /**
@@ -9,6 +11,12 @@ import type { createClient } from "@/lib/supabase/server";
  * into setup; this card deep-links into each missing step. A step can be hidden for 7 days.
  */
 export async function FinishCard({ supabase, next = "/feed" }: { supabase: Awaited<ReturnType<typeof createClient>>; next?: string }) {
+  // The official GG account has no player card to finish.
+  const uid = await getUserId();
+  if (uid) {
+    const { data: who } = await supabase.from("profiles").select("username").eq("id", uid).maybeSingle();
+    if (who?.username === OFFICIAL_TOKEN) return null;
+  }
   const progress = await getProgress(supabase);
   if (!progress.length) return null;
   const { done, total, missing } = finishCardState(progress);

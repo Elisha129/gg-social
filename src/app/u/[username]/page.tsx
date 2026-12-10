@@ -26,7 +26,9 @@ import { RankCta, Unranked } from "@/components/Unranked";
 import { NextGamePick } from "@/components/NextGamePick";
 import { SkillBreakdown } from "@/components/SkillBreakdown";
 import { getNextPicks, getOverallDetail, getPlayerGameScores } from "@/lib/skill";
-import { getDropProgress, getScores, hydratePosts, scoreOrProvisional } from "@/lib/data";
+import { COUNTER_FLOOR, getDropProgress, getPublicStats, getScores, hydratePosts, scoreOrProvisional } from "@/lib/data";
+import { isOfficial } from "@/lib/official";
+import { OfficialProfile } from "@/components/OfficialProfile";
 import { compact } from "@/lib/format";
 import { getLoadout } from "@/lib/loadout";
 import { unoptimized } from "@/lib/img";
@@ -51,12 +53,15 @@ function perDay(dates: string[], days = 14) {
 
 export default async function ProfilePage({ params, searchParams }: PageProps<"/u/[username]">) {
   const { username } = await params;
-  const tab = (await searchParams).tab === "gps" ? "gps" : "posts";
+  const tabParam = (await searchParams).tab;
   const me = await getUserId();
   const supabase = await createClient();
 
   const { data: profile } = await supabase.from("profiles").select("*").eq("username", username.toLowerCase()).maybeSingle<Profile>();
   if (!profile) notFound();
+  const official = isOfficial(profile);
+  // The official account opens on its GP's (the platform tour).
+  const tab = tabParam === "gps" || (official && tabParam !== "posts") ? "gps" : "posts";
   const isMe = me === profile.id;
   const loadoutP = getLoadout(supabase, profile.id);
 
@@ -145,6 +150,97 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
     </div>
   ) : null;
   const steamLinked = Boolean(profile.steam_id64);
+
+  const contentTabs = (
+    <>
+      <div className="mb-4 inline-flex gap-1 rounded-full bg-void/50 p-1.5 ring-1 ring-frost/10 backdrop-blur-xl" role="tablist">
+        {(["posts", "gps"] as const).map((t) => (
+          <Link
+            key={t}
+            href={t === "posts" ? `/u/${profile.username}${official ? "?tab=posts" : ""}` : `/u/${profile.username}?tab=gps`}
+            transitionTypes={["tab"]}
+            role="tab"
+            aria-selected={tab === t}
+            className={`press rounded-full px-5 py-2 font-display text-sm font-black tracking-[0.1em] uppercase ${tab === t ? "bg-frost text-void" : "text-muted hover:text-frost"}`}
+          >
+            {t === "posts" ? "Posts" : "GP's"}
+          </Link>
+        ))}
+      </div>
+      <ViewTransition key={tab} name="profile-content" enter={{ tab: "tab-swap", default: "none" }} exit={{ tab: "tab-swap", default: "none" }} share={{ tab: "tab-swap", default: "none" }} default="none">
+        <div>
+          {postViews.length === 0 ? (
+            tab === "gps" ? (
+              isMe ? (
+                <EmptyState icon="gp" title="No GP's yet." body="Clips up to 60 seconds. Show your best play." action={{ href: "/create?type=gp", label: "Post a GP" }} />
+              ) : (
+                <EmptyState icon="gp" title="No GP's yet." body={`${profile.display_name} hasn't posted a clip yet.`} action={{ href: "/gps", label: "Watch GP's" }} />
+              )
+            ) : isMe ? (
+              <EmptyState icon="post" title="No posts yet." body="Your first post starts your gg count. 25 gg drops a cosmetic." action={{ href: "/create?type=post", label: "Write a post" }} />
+            ) : (
+              <EmptyState icon="post" title="No posts yet." body={`${profile.display_name} hasn't posted yet.`} action={{ href: "/feed", label: "Browse the feed" }} />
+            )
+          ) : tab === "gps" ? (
+            <ul className="grid grid-cols-3 gap-2">
+              {postViews.map((g, i) => (
+                <li key={g.id} className="reveal" style={{ ["--i" as string]: i }}>
+                  <Link href={`/post/${g.id}`} className="group relative block aspect-[9/16] overflow-hidden rounded-2xl bg-surface">
+                    {(g.thumbnail_url || g.media_type === "image") && (
+                      <Image
+                        src={(g.thumbnail_url ?? g.media_url)!}
+                        alt=""
+                        fill
+                        sizes="(min-width: 1152px) 260px, (min-width: 1024px) 22vw, 33vw"
+                        loading={i < 6 ? "eager" : "lazy"}
+                        unoptimized={unoptimized((g.thumbnail_url ?? g.media_url)!)}
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    )}
+                    <span className="absolute inset-0 bg-gradient-to-t from-void/80 via-transparent" />
+                    <span className="num absolute bottom-2 left-2.5 text-xs">▶ {compact(g.view_count)}</span>
+                    <span className="num absolute right-2.5 bottom-2 text-xs text-pink">gg {compact(g.like_count)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="space-y-3">
+              {postViews.map((p, i) => (
+                <PostCard key={p.id} post={p} myId={me} index={i} />
+              ))}
+            </div>
+          )}
+        </div>
+      </ViewTransition>
+    </>
+  );
+
+  if (official) {
+    const pub = await getPublicStats(supabase);
+    const gpCount = await supabase.from("posts").select("id", { count: "exact", head: true }).eq("author_id", profile.id).eq("kind", "gp").eq("status", "visible");
+    const postCount = await supabase.from("posts").select("id", { count: "exact", head: true }).eq("author_id", profile.id).eq("kind", "post").eq("status", "visible");
+    return (
+      <OfficialProfile
+        profile={profile}
+        me={me}
+        isMe={isMe}
+        following={Boolean(iFollow.data)}
+        followsMe={Boolean(followsMe.data)}
+        stats={{ followers: followers.count ?? 0, gps: gpCount.count ?? 0, posts: postCount.count ?? 0, gg: drop.total }}
+        ticker={[
+          ...(pub.topScore != null ? [{ k: "Top score", v: String(pub.topScore), hot: true }] : []),
+          ...(pub.ranked >= COUNTER_FLOOR ? [{ k: "Ranked players", v: String(pub.ranked) }] : []),
+          ...(pub.games >= COUNTER_FLOOR ? [{ k: "Games", v: String(pub.games) }] : []),
+          { k: "Next drop", v: "every 25 gg" },
+          { k: "Legendary", v: "1 in 100" },
+          { k: "Season", v: "1" },
+        ]}
+      >
+        {contentTabs}
+      </OfficialProfile>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -353,69 +449,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             )}
           </section>
 
-          {/* Content */}
-          <section className="mt-12">
-            <div className="mb-4 inline-flex gap-1 rounded-full bg-void/50 p-1.5 ring-1 ring-frost/10 backdrop-blur-xl" role="tablist">
-              {(["posts", "gps"] as const).map((t) => (
-                <Link
-                  key={t}
-                  href={t === "posts" ? `/u/${profile.username}` : `/u/${profile.username}?tab=gps`}
-                  transitionTypes={["tab"]}
-                  role="tab"
-                  aria-selected={tab === t}
-                  className={`press rounded-full px-5 py-2 font-display text-sm font-black tracking-[0.1em] uppercase ${tab === t ? "bg-frost text-void" : "text-muted hover:text-frost"}`}
-                >
-                  {t === "posts" ? "Posts" : "GP's"}
-                </Link>
-              ))}
-            </div>
-            <ViewTransition key={tab} name="profile-content" enter={{ tab: "tab-swap", default: "none" }} exit={{ tab: "tab-swap", default: "none" }} share={{ tab: "tab-swap", default: "none" }} default="none">
-              <div>
-                {postViews.length === 0 ? (
-                  tab === "gps" ? (
-                    isMe ? (
-                      <EmptyState icon="gp" title="No GP's yet." body="Clips up to 60 seconds. Show your best play." action={{ href: "/create?type=gp", label: "Post a GP" }} />
-                    ) : (
-                      <EmptyState icon="gp" title="No GP's yet." body={`${profile.display_name} hasn't posted a clip yet.`} action={{ href: "/gps", label: "Watch GP's" }} />
-                    )
-                  ) : isMe ? (
-                    <EmptyState icon="post" title="No posts yet." body="Your first post starts your gg count. 25 gg drops a cosmetic." action={{ href: "/create?type=post", label: "Write a post" }} />
-                  ) : (
-                    <EmptyState icon="post" title="No posts yet." body={`${profile.display_name} hasn't posted yet.`} action={{ href: "/feed", label: "Browse the feed" }} />
-                  )
-                ) : tab === "gps" ? (
-                  <ul className="grid grid-cols-3 gap-2">
-                    {postViews.map((g, i) => (
-                      <li key={g.id} className="reveal" style={{ ["--i" as string]: i }}>
-                        <Link href={`/post/${g.id}`} className="group relative block aspect-[9/16] overflow-hidden rounded-2xl bg-surface">
-                          {(g.thumbnail_url || g.media_type === "image") && (
-                            <Image
-                              src={(g.thumbnail_url ?? g.media_url)!}
-                              alt=""
-                              fill
-                              sizes="(min-width: 1152px) 260px, (min-width: 1024px) 22vw, 33vw"
-                              loading={i < 6 ? "eager" : "lazy"}
-                              unoptimized={unoptimized((g.thumbnail_url ?? g.media_url)!)}
-                              className="object-cover transition-transform duration-500 group-hover:scale-105"
-                            />
-                          )}
-                          <span className="absolute inset-0 bg-gradient-to-t from-void/80 via-transparent" />
-                          <span className="num absolute bottom-2 left-2.5 text-xs">▶ {compact(g.view_count)}</span>
-                          <span className="num absolute right-2.5 bottom-2 text-xs text-pink">gg {compact(g.like_count)}</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div className="space-y-3">
-                    {postViews.map((p, i) => (
-                      <PostCard key={p.id} post={p} myId={me} index={i} />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </ViewTransition>
-          </section>
+          <section className="mt-12">{contentTabs}</section>
         </div>
 
         <div className="hidden pt-10 lg:block">

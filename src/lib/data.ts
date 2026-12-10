@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getOfficialId } from "./official";
 import type { FeedPost, Game, PostView, ProfileLite } from "./types";
 
 export const PROFILE_LITE = "id, username, display_name, avatar_url, is_verified";
@@ -113,10 +114,11 @@ export async function getScores(supabase: SupabaseClient, ids?: string[]) {
     .order("computed_at", { ascending: false })
     .limit(500);
   if (ids) q = q.in("profile_id", ids);
-  const { data } = await q;
+  const [{ data }, official] = await Promise.all([q, getOfficialId(supabase)]);
   const map = new Map<string, { score: number; percentile: number | null; player_type: "skilled" | "persistent" | null }>();
   for (const r of data ?? []) {
-    if (!map.has(r.profile_id)) map.set(r.profile_id, { score: Number(r.score), percentile: r.percentile == null ? null : Number(r.percentile), player_type: r.player_type });
+    // The official GG account is never ranked.
+    if (r.profile_id !== official && !map.has(r.profile_id)) map.set(r.profile_id, { score: Number(r.score), percentile: r.percentile == null ? null : Number(r.percentile), player_type: r.player_type });
   }
   return map;
 }
@@ -137,6 +139,7 @@ export async function scoreOrProvisional(
   scores: Map<string, { score: number; percentile: number | null; player_type: "skilled" | "persistent" | null }>,
   profileId: string,
 ): Promise<{ score: number; percentile: number | null; player_type: "skilled" | "persistent" | null; provisional?: boolean } | undefined> {
+  if (profileId === (await getOfficialId(supabase))) return undefined;
   return scores.get(profileId) ?? (await getProvisional(supabase, profileId));
 }
 

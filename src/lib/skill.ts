@@ -1,4 +1,5 @@
 import "server-only";
+import { getOfficialId } from "./official";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** Current skill score model. Must match model_version in 0008_skill_score_data.sql. */
@@ -52,6 +53,7 @@ export async function getOverallDetail(supabase: SupabaseClient, profileId: stri
 
 /** Ranking for one game: profile id -> score, best first. */
 export async function getGameRanking(supabase: SupabaseClient, gameId: number) {
+  const official = await getOfficialId(supabase);
   const { data } = await supabase
     .from("skill_scores")
     .select("profile_id, score, percentile, player_type")
@@ -59,7 +61,7 @@ export async function getGameRanking(supabase: SupabaseClient, gameId: number) {
     .eq("model_version", MODEL_VERSION)
     .order("score", { ascending: false })
     .limit(200);
-  return (data ?? []).map((r) => ({
+  return (data ?? []).filter((r) => r.profile_id !== official).map((r) => ({
     id: r.profile_id as string,
     s: { score: Number(r.score), percentile: r.percentile == null ? null : Number(r.percentile), player_type: r.player_type as PlayerType | null },
   }));
@@ -67,9 +69,11 @@ export async function getGameRanking(supabase: SupabaseClient, gameId: number) {
 
 /** Games that have per-game scores, most ranked players first. */
 export async function getRankedGames(supabase: SupabaseClient) {
-  const { data } = await supabase.from("skill_scores").select("game_id, games(name)").eq("model_version", MODEL_VERSION).not("game_id", "is", null).limit(5000);
+  const official = await getOfficialId(supabase);
+  const { data } = await supabase.from("skill_scores").select("profile_id, game_id, games(name)").eq("model_version", MODEL_VERSION).not("game_id", "is", null).limit(5000);
   const counts = new Map<number, { name: string; n: number }>();
-  for (const r of (data ?? []) as unknown as { game_id: number; games: { name: string } | null }[]) {
+  for (const r of (data ?? []) as unknown as { profile_id: string; game_id: number; games: { name: string } | null }[]) {
+    if (r.profile_id === official) continue;
     const c = counts.get(r.game_id) ?? { name: r.games?.name ?? "Game", n: 0 };
     c.n++;
     counts.set(r.game_id, c);
@@ -86,11 +90,12 @@ export async function getNextPicks(supabase: SupabaseClient, profileId: string, 
 
 /** Experts for a game: profile id -> why (PRO tag or top skill score in that game). */
 export async function getExperts(supabase: SupabaseClient, gameIds: number[]) {
+  const official = await getOfficialId(supabase);
   const out = new Map<number, Map<string, "pro" | "top">>();
   await Promise.all(
     [...new Set(gameIds)].map(async (g) => {
       const { data } = await supabase.rpc("game_experts", { g });
-      out.set(g, new Map(((data ?? []) as { profile_id: string; reason: "pro" | "top" }[]).map((e) => [e.profile_id, e.reason])));
+      out.set(g, new Map(((data ?? []) as { profile_id: string; reason: "pro" | "top" }[]).filter((e) => e.profile_id !== official).map((e) => [e.profile_id, e.reason])));
     }),
   );
   return out;
