@@ -121,9 +121,16 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const ggSeries = perDay((likeRows ?? []).map((l) => l.created_at));
 
   const action = isMe ? (
-    <Link href="/settings" className="press inline-flex h-11 items-center justify-center rounded-full bg-frost/10 px-6 font-display text-sm font-black tracking-[0.1em] uppercase ring-1 ring-frost/20 backdrop-blur-md hover:bg-frost/15">
-      Edit card
-    </Link>
+    <div className="flex gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+      <Link href="/settings" className="press inline-flex h-11 items-center justify-center rounded-full bg-frost/10 px-6 font-display text-sm font-black tracking-[0.1em] uppercase ring-1 ring-frost/20 backdrop-blur-md hover:bg-frost/15">
+        Edit card
+      </Link>
+      {/* ON AIR was only reachable from the + sheet: give it a home on the player's own card. */}
+      <Link href="/onair" className="press inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 font-display text-sm font-black tracking-[0.1em] uppercase ring-1 ring-pink/50 hover:bg-pink/10">
+        <span aria-hidden className="size-2 rounded-full bg-pink" />
+        {onAir ? "On air" : "Go on air"}
+      </Link>
+    </div>
   ) : me && iBlocked ? (
     <div className="flex flex-wrap items-center gap-3">
       <span className="text-sm text-muted">You blocked this player.</span>

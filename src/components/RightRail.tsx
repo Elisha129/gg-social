@@ -58,10 +58,11 @@ export function RightRail({
 
       <NextGamePick picks={picks} compact />
 
-      <nav aria-label="Play together" className="grid grid-cols-2 gap-2">
+      <nav aria-label="Play together" className="grid grid-cols-3 gap-2">
         {[
           { href: "/match", t: "Match", d: "Rivals and teammates" },
           { href: "/ask", t: "Ask", d: "Experts answer" },
+          { href: "/onair", t: "On air", d: "Stream live" },
         ].map((l) => (
           <Link key={l.href} href={l.href} data-spot className="glass press rounded-[22px] p-4 hover:bg-frost/5">
             <span className="type-title block text-2xl">{l.t}</span>
