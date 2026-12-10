@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { PROFILE_LITE } from "@/lib/data";
 import { isAvatarMark } from "@/lib/avatar-marks";
-import { isSetupStep, PLAYSTYLES, TERMS_VERSION, type SetupStep } from "@/lib/setup";
+import { isSetupStep, MAX_GENRES, PLAYSTYLES, TERMS_VERSION, type SetupStep } from "@/lib/setup";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
 
@@ -137,6 +137,18 @@ export async function savePlatforms(ids: string[]): Promise<Result> {
     if (error) return { ok: false, error: "Could not save. Try again." };
   }
   await mark("platforms", "done");
+  return { ok: true };
+}
+
+/** Hours a week, years playing, favourite genres (same step as platforms). */
+export async function saveHabits(weekly: number | null, years: number | null, genres: string[]): Promise<Result> {
+  await me();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_play_habits", { weekly, years, picked: (genres ?? []).slice(0, MAX_GENRES), ctry: null });
+  if (error) {
+    console.error("save_play_habits", error.code, error.message);
+    return { ok: false, error: "Could not save. Try again." };
+  }
   return { ok: true };
 }
 

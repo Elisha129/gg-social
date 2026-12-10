@@ -7,6 +7,7 @@ import { parseStream } from "@/lib/onair";
 import { safeNextPath } from "@/lib/safe-next";
 import { AGE_BLOCK_COOKIE, TERMS_VERSION } from "@/lib/setup";
 import { createClient, getUserId } from "@/lib/supabase/server";
+import { COUNTRY_CODES } from "@/lib/countries";
 
 export type FormState = { ok?: boolean; error?: string; message?: string };
 
@@ -44,6 +45,9 @@ function ageFrom(year: number, month: number) {
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const email = String(form.get("email") ?? "").trim();
+  const display = String(form.get("display_name") ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+  const token = String(form.get("g_token") ?? "").trim().toLowerCase();
+  const country = String(form.get("country") ?? "").trim().toUpperCase();
   const password = String(form.get("password") ?? "");
   const month = Number(form.get("birth_month"));
   const year = Number(form.get("birth_year"));
@@ -51,6 +55,9 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
 
   const jar = await cookies();
   if (jar.get(AGE_BLOCK_COOKIE)) return { error: "under_13" };
+  if (!display) return { error: "Enter a display name." };
+  if (!USERNAME_RE.test(token)) return { error: "G TOKEN: 3 to 20 characters, lowercase letters, numbers or _." };
+  if (!COUNTRY_CODES.has(country)) return { error: "Pick your country." };
   if (!email) return { error: "Enter your email." };
   if (password.length < 8) return { error: "Password needs at least 8 characters." };
   if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 1900 || year > new Date().getFullYear())
@@ -63,6 +70,12 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   if (!accepted) return { error: "Accept the Terms and Community Guidelines to continue." };
 
   const supabase = await createClient();
+  // G TOKEN free? If this check fails, the database still refuses a taken or reserved token (neutral fallback).
+  const { data: status, error: statusError } = await supabase.rpc("g_token_signup_status", { name: token });
+  if (statusError) console.error("g_token_signup_status", statusError.code, statusError.message);
+  else if (status === "taken") return { error: "That G TOKEN is taken. Try another." };
+  else if (status !== "ok") return { error: "That G TOKEN is not available. Try another." };
+
   // The site's own address from env; the Origin header is only a fallback for local dev.
   const origin = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || ((await headers()).get("origin") ?? "");
   const { data, error } = await supabase.auth.signUp({
@@ -70,7 +83,8 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     password,
     options: {
       // Birth month/year + terms go to profile_private (0010 handle_new_user), never to the public profile.
-      data: { birth_year: year, birth_month: month, terms_version: TERMS_VERSION },
+      // display_name + username go to the public profile, country to profile_private (0017 handle_new_user).
+      data: { birth_year: year, birth_month: month, terms_version: TERMS_VERSION, display_name: display, username: token, country },
       emailRedirectTo: `${origin}/auth/confirm?next=/setup`,
     },
   });
@@ -81,6 +95,9 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     return { error: "Could not sign up. Check your details or try again later." };
   }
   if (!data.session) return { ok: true, message: "Check your inbox and click the link to confirm your email." };
+  // Signed in right away: claim the G TOKEN properly (sets token_claimed_at and ticks "Claim your tag").
+  const { error: claimError } = await supabase.rpc("claim_g_token", { token, display });
+  if (claimError) console.error("claim_g_token at signup", claimError.code, claimError.message);
   redirect("/setup");
 }
 
@@ -345,4 +362,14 @@ async function replaceGames(
   const ids = [...new Set(values.map(Number).filter(Boolean))];
   await supabase.from(table).delete().eq("profile_id", me);
   if (ids.length) await supabase.from(table).insert(ids.map((game_id) => ({ profile_id: me, game_id })));
+}
+
+/** Live G TOKEN check on the sign-up form (no account yet). */
+export async function checkSignupToken(raw: string): Promise<"ok" | "taken" | "reserved" | "blocked" | "invalid"> {
+  const token = String(raw ?? "").trim().toLowerCase();
+  if (!USERNAME_RE.test(token)) return "invalid";
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("g_token_signup_status", { name: token });
+  if (error) return "ok"; // don't block typing on a network blip; signUp checks again
+  return data as "ok" | "taken" | "reserved" | "blocked" | "invalid";
 }

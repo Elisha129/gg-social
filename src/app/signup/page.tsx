@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getUserId } from "@/lib/supabase/server";
 import { AuthShell } from "@/components/AuthShell";
 import { AGE_BLOCK_COOKIE } from "@/lib/setup";
+import { countryOptions } from "@/lib/countries";
 import { SignupForm, TooYoung } from "./SignupForm";
 
 export const metadata: Metadata = { title: "Sign up" };
@@ -17,9 +18,9 @@ export default async function SignupPage() {
       eyebrow="New player"
       title="Your player" accent="card."
       panel
-      lead="Email and password now. Your tag, face, games and score come next, live on your card."
+      lead="Your name, tag and country now. Your face, games and score come next, live on your card."
     >
-      {blocked ? <TooYoung /> : <SignupForm />}
+      {blocked ? <TooYoung /> : <SignupForm countries={countryOptions()} />}
     </AuthShell>
   );
 }

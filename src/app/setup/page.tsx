@@ -32,11 +32,11 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
     supabase.auth.getClaims(),
     supabase
       .from("profiles")
-      .select("username, display_name, avatar_url, main_game_id, created_at, token_claimed_at, steam_id64, next:username_next_change")
+      .select("username, display_name, avatar_url, main_game_id, created_at, token_claimed_at, steam_id64, genres, next:username_next_change")
       .eq("id", me)
       .single(),
     supabase.from("profile_setup").select("required, completed_at").eq("profile_id", me).maybeSingle(),
-    supabase.from("profile_private").select("birth_year, terms_accepted_at").eq("profile_id", me).maybeSingle(),
+    supabase.from("profile_private").select("birth_year, terms_accepted_at, weekly_hours_band, years_playing_band").eq("profile_id", me).maybeSingle(),
     supabase.from("platforms").select("*").order("sort"),
     supabase.from("games").select("id, name, slug, steam_appid, cover_url, game_platforms(platform_id)").order("name"),
     supabase.from("profile_platforms").select("platform_id").eq("profile_id", me),
@@ -54,6 +54,7 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
     created_at: string;
     token_claimed_at: string | null;
     steam_id64: string | null;
+    genres: string[] | null;
     next: string | null;
   } | null;
   if (!p) {
@@ -90,7 +91,8 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
     tokenClaimed: p.token_claimed_at != null,
     // Suggest only on the claim step itself: anywhere else the card must show the real (neutral) token,
     // e.g. after "Skip" on step 1 and on the reveal, which re-renders this page.
-    tokenSuggestion: p.token_claimed_at || start !== "identity" ? "" : suggestToken(claims?.claims?.email as string | undefined),
+    // A G TOKEN picked at sign-up is kept; only the neutral "player123456" gets an email suggestion.
+    tokenSuggestion: p.token_claimed_at || start !== "identity" || !/^player\d+$/.test(p.username) ? "" : suggestToken(claims?.claims?.email as string | undefined),
     nextChange: p.next,
     freeClaimUntil: free.toISOString(),
     display: p.display_name,
@@ -105,6 +107,11 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
     main: p.main_game_id == null ? null : Number(p.main_game_id),
     steamLinked: p.steam_id64 != null,
     rank,
+    habits: {
+      weekly: (privQ.data?.weekly_hours_band as number | null | undefined) ?? null,
+      years: (privQ.data?.years_playing_band as number | null | undefined) ?? null,
+      genres: p.genres ?? [],
+    },
     frame: ((loadout.data as unknown as { cosmetics: Cosmetic | null } | null)?.cosmetics ?? null),
   };
 
