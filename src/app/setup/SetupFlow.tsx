@@ -9,7 +9,7 @@ import { Logo } from "@/components/Logo";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { AVATAR_MARKS, avatarMarkDataUri, type AvatarMarkId } from "@/lib/avatar-marks";
 import type { Cosmetic } from "@/lib/cosmetics";
-import { HOURS_BANDS, PEAK_BANDS, PLATFORM_COLOR, PLAYSTYLES, SETUP_STEPS, STEP_LABEL, type Playstyle, type SetupStep } from "@/lib/setup";
+import { GENRES, HOURS_BANDS, MAX_GENRES, PEAK_BANDS, PLATFORM_COLOR, PLAYSTYLES, SETUP_STEPS, WEEKLY_BANDS, YEARS_BANDS, STEP_LABEL, type Playstyle, type SetupStep } from "@/lib/setup";
 import type { Game, Platform } from "@/lib/types";
 import {
   checkToken,
@@ -23,6 +23,7 @@ import {
   saveAvatar,
   saveGames,
   saveIdentity,
+  saveHabits,
   savePlatforms,
   skipStep,
   type Suggestion,
@@ -56,6 +57,7 @@ export type SetupInit = {
   steamLinked: boolean;
   rank: Extract<RankView, { kind: "score" }> | null;
   frame: Cosmetic | null;
+  habits: { weekly: number | null; years: number | null; genres: string[] };
 };
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -64,7 +66,7 @@ const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x
 const HEAD: Record<SetupStep, [string, string, string]> = {
   identity: ["Claim your", "tag.", "Your G TOKEN is how players find you. Your display name goes big on your card."],
   avatar: ["Your", "face.", "Upload a photo or pick a GG mark. Skip it and you get a generated mark, never a letter."],
-  platforms: ["Your", "setup.", "Where do you play? Every pick goes on your Rotation."],
+  platforms: ["Your", "setup.", "Where and how you play. Platforms go on your Rotation; the rest tunes Match and your feed."],
   games: ["Your", "games.", "Pick what you play. Your first pick is your Main: it colours your card."],
   rank: ["Get", "ranked.", "One score across every game. Link Steam for the real thing, or place yourself for now."],
   squad: ["Your", "squad.", "Players near your score in your games. Three are picked for you; change it up."],
@@ -85,6 +87,9 @@ export function SetupFlow({ init }: { init: SetupInit }) {
   const [typing, setTyping] = useState(false);
   const [avatar, setAvatar] = useState<string | null>(init.avatar);
   const [plats, setPlats] = useState<string[]>(init.myPlatforms);
+  const [weekly, setWeekly] = useState<number | null>(init.habits.weekly);
+  const [years, setYears] = useState<number | null>(init.habits.years);
+  const [genres, setGenres] = useState<string[]>(init.habits.genres);
   const [plays, setPlays] = useState<number[]>(init.myGames);
   const [main, setMain] = useState<number | null>(init.main ?? init.myGames[0] ?? null);
   const [rank, setRank] = useState<RankView>(init.rank ?? { kind: "sealed" });
@@ -186,7 +191,19 @@ export function SetupFlow({ init }: { init: SetupInit }) {
                 />
               )}
               {step === "avatar" && <AvatarStep seed={token} current={avatar} onPreview={setAvatar} save={save} pending={pending} />}
-              {step === "platforms" && <Platforms all={init.platforms} picked={plats} onToggle={(id) => setPlats(toggle(plats, id))} />}
+              {step === "platforms" && (
+                <div className="space-y-8">
+                  <Platforms all={init.platforms} picked={plats} onToggle={(id) => setPlats(toggle(plats, id))} />
+                  <Habits
+                    weekly={weekly}
+                    years={years}
+                    genres={genres}
+                    onWeekly={setWeekly}
+                    onYears={setYears}
+                    onGenre={(id) => setGenres(genres.includes(id) ? genres.filter((g) => g !== id) : genres.length >= MAX_GENRES ? genres : [...genres, id])}
+                  />
+                </div>
+              )}
               {step === "games" && (
                 <Games
                   all={init.games}
@@ -239,7 +256,12 @@ export function SetupFlow({ init }: { init: SetupInit }) {
                 </button>
               )}
               {step === "platforms" && (
-                <button type="button" disabled={pending || plats.length === 0} onClick={() => save(() => savePlatforms(plats))} className="btn-primary ms-auto min-w-40 disabled:opacity-40">
+                <button type="button" disabled={pending || plats.length === 0} onClick={() =>
+                    save(async () => {
+                      const r = await saveHabits(weekly, years, genres);
+                      return r.ok ? savePlatforms(plats) : r;
+                    })
+                  } className="btn-primary ms-auto min-w-40 disabled:opacity-40">
                   {pending ? "Saving…" : "Next"}
                 </button>
               )}
@@ -640,6 +662,57 @@ function Platforms({ all, picked, onToggle }: { all: Platform[]; picked: string[
         );
       })}
     </ul>
+  );
+}
+
+const CHIP = "press rounded-full px-3.5 py-2 text-sm font-bold ring-1 transition-colors";
+const chipCls = (on: boolean) => `${CHIP} ${on ? "bg-cyan/15 text-cyan ring-cyan/60" : "text-muted ring-line hover:text-frost"}`;
+
+function BandRow({ label, bands, value, onPick }: { label: string; bands: readonly string[]; value: number | null; onPick: (i: number | null) => void }) {
+  return (
+    <fieldset>
+      <legend className="mb-3 font-mono text-[11px] font-bold tracking-[0.18em] text-muted uppercase">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {bands.map((b, i) => (
+          <button key={b} type="button" aria-pressed={value === i} onClick={() => onPick(value === i ? null : i)} className={chipCls(value === i)}>
+            {b}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Hours a week, years playing, up to 5 genres. All optional. */
+function Habits({ weekly, years, genres, onWeekly, onYears, onGenre }: {
+  weekly: number | null;
+  years: number | null;
+  genres: string[];
+  onWeekly: (i: number | null) => void;
+  onYears: (i: number | null) => void;
+  onGenre: (id: string) => void;
+}) {
+  return (
+    <div className="space-y-6 border-t border-line pt-6">
+      <BandRow label="Hours a week" bands={WEEKLY_BANDS} value={weekly} onPick={onWeekly} />
+      <BandRow label="Years playing" bands={YEARS_BANDS} value={years} onPick={onYears} />
+      <fieldset>
+        <legend className="mb-3 font-mono text-[11px] font-bold tracking-[0.18em] text-muted uppercase">
+          Favourite genres <span className="text-frost/60">· {genres.length}/{MAX_GENRES}</span>
+        </legend>
+        <div className="flex flex-wrap gap-2">
+          {GENRES.map((g) => {
+            const on = genres.includes(g.id);
+            return (
+              <button key={g.id} type="button" aria-pressed={on} disabled={!on && genres.length >= MAX_GENRES} onClick={() => onGenre(g.id)} className={`${chipCls(on)} disabled:opacity-35`}>
+                {g.label}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+      <p className="text-xs text-muted">Hours and years stay private. Genres show on your profile.</p>
+    </div>
   );
 }
 

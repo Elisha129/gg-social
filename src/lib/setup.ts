@@ -60,3 +60,29 @@ export const PLATFORM_COLOR: Record<string, string> = {
   riot: "#FF4655",
   mobile: "#19E6FF",
 };
+
+/** Play habits (YOUR SETUP step; index = band stored in profile_private). Data team field list, 10/12/2026. */
+export const WEEKLY_BANDS = ["Under 5 h", "5 to 10 h", "10 to 20 h", "20 to 40 h", "40 h +"] as const;
+export const YEARS_BANDS = ["Under 1 year", "1 to 3 years", "3 to 5 years", "5 to 10 years", "10 years +"] as const;
+/** Genre ids must match save_play_habits() in 0017. Max 5 per player. */
+export const GENRES = [
+  { id: "fps", label: "FPS" },
+  { id: "battle_royale", label: "Battle royale" },
+  { id: "moba", label: "MOBA" },
+  { id: "rpg", label: "RPG" },
+  { id: "action", label: "Action" },
+  { id: "fighting", label: "Fighting" },
+  { id: "sports", label: "Sports" },
+  { id: "racing", label: "Racing" },
+  { id: "strategy", label: "Strategy" },
+  { id: "survival", label: "Survival" },
+  { id: "sandbox", label: "Sandbox" },
+  { id: "horror", label: "Horror" },
+  { id: "roguelike", label: "Roguelike" },
+  { id: "platformer", label: "Platformer" },
+  { id: "mmo", label: "MMO" },
+  { id: "card", label: "Card" },
+  { id: "party", label: "Party" },
+  { id: "sim", label: "Sim" },
+] as const;
+export const MAX_GENRES = 5;
