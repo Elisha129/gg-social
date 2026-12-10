@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { PageTitle } from "@/components/PageTitle";
 import { DropTip } from "@/components/Tips";
 import { FollowButton } from "@/components/FollowButton";
+import { MarkPingsSeen } from "@/components/MarkPingsSeen";
 import { acceptAlly, declineAlly } from "@/app/actions";
 import { getDropProgress, getPings, PROFILE_LITE, splitPings, type Ping } from "@/lib/data";
 import type { ProfileLite } from "@/lib/types";
@@ -43,11 +44,15 @@ export default async function PingsPage() {
   const me = await getUserId();
   if (!me) redirect("/login");
   const supabase = await createClient();
-  const [pings, drop, { data: asks }] = await Promise.all([
+  const [pings, drop, { data: asks }, { data: priv }] = await Promise.all([
     getPings(supabase, me, 60),
     getDropProgress(supabase, me),
     supabase.from("allies").select("requester_id, created_at").eq("addressee_id", me).eq("status", "pending").order("created_at", { ascending: false }).limit(30),
+    supabase.from("profile_private").select("pings_seen_at").eq("profile_id", me).maybeSingle(),
   ]);
+  // Pings newer than the last visit get an unread dot (0014); this visit then marks them seen.
+  const seenAt = priv?.pings_seen_at ? new Date(priv.pings_seen_at as string).getTime() : 0;
+  const unread = (at: string) => new Date(at).getTime() > seenAt;
   const askIds = (asks ?? []).map((a) => a.requester_id as string);
   const { data: askers } = askIds.length ? await supabase.from("profiles").select(PROFILE_LITE).in("id", askIds) : { data: [] };
   const askerMap = new Map(((askers ?? []) as ProfileLite[]).map((p) => [p.id, p]));
@@ -66,6 +71,7 @@ export default async function PingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
+      <MarkPingsSeen />
       <PageTitle eyebrow="What happened while you played">
         Pings<span className="text-holo">.</span>
       </PageTitle>
@@ -149,6 +155,7 @@ export default async function PingsPage() {
                 <li key={i} className="reveal relative" style={{ ["--i" as string]: i }}>
                   <Link href={p.postId ? `/post/${p.postId}` : p.who ? `/u/${p.who.username}` : "#"} data-spot className="glass flex items-start gap-3 rounded-[20px] p-3.5 hover:bg-frost/5">
                     <span className="relative shrink-0">
+                      {unread(p.at) && <span aria-label="New" className="absolute top-1/2 -left-2.5 size-2 -translate-y-1/2 rounded-full bg-cyan shadow-[0_0_8px_#19e6ff]" />}
                       <Avatar profile={p.who} size="sm" />
                       {p.others[0] !== undefined && (
                         <span className="absolute -right-2 -bottom-1 rounded-full border-2 border-void">

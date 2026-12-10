@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { deleteComment } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { PostCard } from "@/components/PostCard";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import { ReportButton } from "@/components/ReportButton";
 import { hydratePosts, PROFILE_LITE } from "@/lib/data";
 import { timeAgo } from "@/lib/format";
@@ -50,9 +51,9 @@ export default async function PostPage({ params }: PageProps<"/post/[id]">) {
                 <span className="font-bold">{c.author?.display_name ?? "Player"}</span>
                 <span className="text-xs text-muted">{timeAgo(c.created_at)}</span>
                 {me === c.author_id && (
-                  <form action={deleteComment.bind(null, c.id, id)} className="ms-auto">
-                    <button className="text-xs text-muted hover:text-frost">Delete</button>
-                  </form>
+                  <span className="ms-auto">
+                    <ConfirmAction action={deleteComment.bind(null, c.id, id)} question="Delete reply?" className="text-xs text-muted hover:text-frost" />
+                  </span>
                 )}
                 {me && me !== c.author_id && (
                   <span className="ms-auto -my-2">

@@ -11,6 +11,7 @@ import { AllyButton } from "@/components/AllyButton";
 import { FinishCard } from "@/components/FinishCard";
 import { FollowButton } from "@/components/FollowButton";
 import { ReportButton } from "@/components/ReportButton";
+import { BlockButton } from "@/components/BlockButton";
 import { OnAirPlayer } from "@/components/OnAir";
 import { GameArt } from "@/components/GameArt";
 import { PlayerCard } from "@/components/PlayerCard";
@@ -77,6 +78,10 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
       : Promise.resolve({ data: null }),
   ]);
   // W4: per-game skill, persistence and next game pick.
+  const { data: blockRow } = me && !isMe
+    ? await supabase.from("user_blocks").select("blocked_id").eq("blocker_id", me).eq("blocked_id", profile.id).maybeSingle()
+    : { data: null };
+  const iBlocked = Boolean(blockRow);
   const [gameScores, overallDetail, picks] = await Promise.all([
     getPlayerGameScores(supabase, profile.id),
     getOverallDetail(supabase, profile.id),
@@ -119,11 +124,17 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
     <Link href="/settings" className="press inline-flex h-11 items-center justify-center rounded-full bg-frost/10 px-6 font-display text-sm font-black tracking-[0.1em] uppercase ring-1 ring-frost/20 backdrop-blur-md hover:bg-frost/15">
       Edit card
     </Link>
+  ) : me && iBlocked ? (
+    <div className="flex flex-wrap items-center gap-3">
+      <span className="text-sm text-muted">You blocked this player.</span>
+      <BlockButton targetId={profile.id} username={profile.username} blocked />
+    </div>
   ) : me ? (
-    <div className="flex gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+    <div className="flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
       <FollowButton targetId={profile.id} following={Boolean(iFollow.data)} followsMe={Boolean(followsMe.data)} />
       <AllyButton targetId={profile.id} state={allyState} />
       <ReportButton type="profile" id={profile.id} variant="pill" />
+      <BlockButton targetId={profile.id} username={profile.username} blocked={false} />
     </div>
   ) : null;
   const steamLinked = Boolean(profile.steam_id64);
