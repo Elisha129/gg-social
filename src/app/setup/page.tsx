@@ -4,6 +4,7 @@ import { COSMETIC_COLUMNS, type Cosmetic } from "@/lib/cosmetics";
 import { safeNextPath } from "@/lib/safe-next";
 import { isSetupStep, SETUP_STEPS, type SetupStep } from "@/lib/setup";
 import { getProgress } from "@/lib/setup-server";
+import { OFFICIAL_TOKEN } from "@/lib/official";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { Game, Platform } from "@/lib/types";
 import Link from "next/link";
@@ -57,6 +58,8 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
     genres: string[] | null;
     next: string | null;
   } | null;
+  // The official GG account is the platform, not a player: no card setup.
+  if (p?.username === OFFICIAL_TOKEN) redirect(`/u/${OFFICIAL_TOKEN}`);
   if (!p) {
     // Never send a signed-in player to the login page from here: it looks like a logout.
     // Show what failed instead (also lands in the server logs).

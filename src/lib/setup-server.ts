@@ -1,3 +1,4 @@
+import { OFFICIAL_TOKEN } from "@/lib/official";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CARD_STEPS, DISMISS_DAYS, isSetupStep, type Progress } from "./setup";
@@ -22,5 +23,8 @@ export function finishCardState(progress: Progress) {
 export async function needsSetup(supabase: SupabaseClient, me: string) {
   const { data, error } = await supabase.from("profile_setup").select("required, completed_at").eq("profile_id", me).maybeSingle();
   if (error || !data) return false;
-  return Boolean(data.required && !data.completed_at);
+  if (!(data.required && !data.completed_at)) return false;
+  // The official GG account is the platform, not a player: it never goes through setup.
+  const { data: who } = await supabase.from("profiles").select("username").eq("id", me).maybeSingle();
+  return who?.username !== OFFICIAL_TOKEN;
 }

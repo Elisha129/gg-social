@@ -100,7 +100,7 @@ export function OfficialProfile({
       {/* Account numbers: real counts only */}
       <section className="relative z-10 mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          { label: "Followers", value: stats.followers, cls: "" },
+          { label: "Scouts", value: stats.followers, cls: "" },
           { label: "GP's", value: stats.gps, cls: "text-cyan" },
           { label: "Posts", value: stats.posts, cls: "" },
           { label: "gg received", value: stats.gg, cls: "" },
