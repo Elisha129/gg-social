@@ -1,5 +1,6 @@
 import { markById, markFor, markUri } from "@/lib/avatar-generated";
 import type { ProfileLite } from "@/lib/types";
+import { GG_PATH } from "./Logo";
 
 const SIZES = {
   xs: "size-7",
@@ -29,6 +30,19 @@ export function Avatar({
   const seen = ring === "seen" ? { boxShadow: "0 0 0 2px var(--color-void), 0 0 0 3.5px var(--color-line-hi)" } : {};
   const base = `${SIZES[size]} ${ringCls} relative inline-grid shrink-0 place-items-center rounded-full`;
   const url = profile?.avatar_url ?? null;
+
+  // The official GG account always wears the logo: GG Pink bubble on Void (Brand Book 3.0).
+  if (profile?.username === "gg") {
+    return (
+      <span className={base} style={seen} role="img" aria-label="GG">
+        <span className="grid size-full place-items-center rounded-full bg-void shadow-[inset_0_0_0_1px_rgb(255_46_136/.35)]">
+          <svg viewBox="30 46 202 168" className="h-[52%] w-auto translate-x-[2%] translate-y-[4%]" aria-hidden>
+            <path fillRule="evenodd" d={GG_PATH} fill="#FF2E88" />
+          </svg>
+        </span>
+      </span>
+    );
+  }
 
   if (url && !url.startsWith("mark:")) {
     return (

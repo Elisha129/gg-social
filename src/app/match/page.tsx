@@ -11,6 +11,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { RANK_HREF, Unranked } from "@/components/Unranked";
 import { getProvisional, getScores, PROFILE_LITE } from "@/lib/data";
 import { createClient, getUserId } from "@/lib/supabase/server";
+import { getOfficialId } from "@/lib/official";
 import type { ProfileLite } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Match" };
@@ -33,8 +34,10 @@ export default async function MatchPage() {
   // A Provisional score (setup) is shown on the card but never used for matching.
   const provisional = ranked ? undefined : await getProvisional(supabase, me);
   const steamLinked = Boolean(mine?.steam_id64);
-  const rivals = (rivalsRes.data ?? []) as Rival[];
-  const mates = (matesRes.data ?? []) as Mate[];
+  // The official GG account is not a player: never a rival or a teammate.
+  const official = await getOfficialId(supabase);
+  const rivals = ((rivalsRes.data ?? []) as Rival[]).filter((r) => r.profile_id !== official);
+  const mates = ((matesRes.data ?? []) as Mate[]).filter((m) => m.profile_id !== official);
   const ids = [...new Set([...rivals.map((r) => r.profile_id), ...mates.map((m) => m.profile_id)])];
   const gameIds = [...new Set([...rivals.map((r) => r.game_id), ...mates.map((m) => m.covers_game)].filter((g): g is number => g != null))];
 
