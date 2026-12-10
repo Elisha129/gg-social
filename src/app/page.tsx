@@ -8,15 +8,10 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { Suspense } from "react";
 import { Ticker } from "@/components/Ticker";
 import { COUNTER_FLOOR, getPublicStats } from "@/lib/data";
+import { FEATURES } from "@/lib/pitch";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 const DEMO = { id: "demo", username: "nova", display_name: "Nova", avatar_url: null, is_verified: true };
-
-const FEATURES = [
-  { n: "01", k: "One rank", t: "Every game you play feeds one GG score. Skill across games, not hours in one.", hue: "from-cyan/30" },
-  { n: "02", k: "GP's", t: "Drop your best 60 seconds. A vertical feed of real plays, not highlight reels.", hue: "from-pink/30" },
-  { n: "03", k: "Drops", t: "Every 25 gg you get unlocks a cosmetic. 1 in 100 is Legendary.", hue: "from-violet-hi/30" },
-];
 
 /** Facts that are always true. Numbers come only from real data (no invented "online now" or GP counts). */
 const FACTS = [
