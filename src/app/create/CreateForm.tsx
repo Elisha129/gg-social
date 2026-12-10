@@ -22,6 +22,8 @@ import { createClient } from "@/lib/supabase/client";
 import type { Game, ProfileLite } from "@/lib/types";
 import { createContent } from "./actions";
 
+const GENERAL = "general";
+
 const MAX = 1000;
 
 const KINDS: { key: CreateKind; title: string; hint: string }[] = [
@@ -99,6 +101,7 @@ export function CreateForm({
   const [checking, setChecking] = useState(false);
   const [cover, setCover] = useState(1);
   const [body, setBody] = useState("");
+  // "general" = not about one game (intros, news, hardware). Saved as no game.
   const [gameId, setGameId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -177,7 +180,7 @@ export function CreateForm({
     const text = body.trim();
     if (kind === "post" && !text) return setError("Write something first.");
     if (needsMedia && !picked) return setError(kind === "gp" ? "Add a clip first." : "Add a photo or a video first.");
-    if (needsGame && !gameId) return setError("Tag the game this GP is from.");
+    if (needsGame && !gameId) return setError("Tag the game this GP is from, or pick General.");
 
     const supabase = createClient();
     const uploaded: string[] = [];
@@ -212,7 +215,7 @@ export function CreateForm({
       const res = await createContent({
         kind,
         body: text,
-        gameId: gameId ? Number(gameId) : null,
+        gameId: gameId && gameId !== GENERAL ? Number(gameId) : null,
         mediaPath,
         mediaType: picked?.type ?? null,
         thumbPath,
@@ -388,6 +391,7 @@ export function CreateForm({
                 className="h-10 max-w-full rounded-full bg-void/50 px-3 font-mono text-xs font-bold tracking-wider text-cyan uppercase ring-1 ring-cyan/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan"
               >
                 <option value="">{needsGame ? "Tag the game *" : "+ Tag a game"}</option>
+                <option value={GENERAL}>General · no specific game</option>
                 {games.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
