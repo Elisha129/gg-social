@@ -44,7 +44,7 @@ export default function PrivacyPage() {
         <li><strong>Account:</strong> email address and password. Passwords are stored only as a secure hash by our auth provider.</li>
         <li><strong>Player card:</strong> G TOKEN (username), display name, bio, avatar, the platforms you play on and your handles there, and the games you play and favour.</li>
         <li><strong>What you post:</strong> POST&apos;s, GP&apos;s (video clips), stories, comments, captions, and the game you tag.</li>
-        <li><strong>Social activity:</strong> gg you give, players you follow, ALLY requests, reports you send.</li>
+        <li><strong>Social activity:</strong> gg you give, players you scout, ALLY requests, reports you send.</li>
         <li><strong>ON AIR:</strong> the Twitch, YouTube or Kick link and title you add when you go live.</li>
         <li><strong>PRO tag requests:</strong> the note you send when you ask for the PRO tag.</li>
       </ul>
@@ -95,7 +95,7 @@ export default function PrivacyPage() {
       <h2 id="share">Who sees your data</h2>
       <ul>
         <li><strong>Everyone, including logged-out visitors:</strong> your player card (G TOKEN, display name, bio, avatar, platforms, games, skill score, player type, PRO tag, cosmetics) and ON AIR link.</li>
-        <li><strong>Logged-in players:</strong> your POST&apos;s, GP&apos;s, stories (for 24 hours), comments, gg, followers and accepted ALLY bonds.</li>
+        <li><strong>Logged-in players:</strong> your POST&apos;s, GP&apos;s, stories (for 24 hours), comments, gg, scouts and accepted ALLY bonds.</li>
         <li><strong>Only you and our admins:</strong> your email, reports you sent, PRO tag requests, and moderation records.</li>
         <li>
           <strong>Service providers</strong> who process data for us under contract: Supabase (database, login and file

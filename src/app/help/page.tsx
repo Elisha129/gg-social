@@ -92,7 +92,7 @@ export default function HelpPage() {
       <h2 id="stories">Stories</h2>
       <ul>
         <li>Stories are photos or short videos that disappear after <strong>24 hours</strong>.</li>
-        <li>Players you follow with a new story have a ring around their avatar at the top of your feed.</li>
+        <li>Players you scout with a new story have a ring around their avatar at the top of your feed.</li>
         <li>Only logged-in players can see stories. You can delete your story before it expires.</li>
       </ul>
 

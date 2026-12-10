@@ -7,7 +7,7 @@ export const APPEALS_EMAIL = "appeals@gg.example";
 export const LADDER = [
   { step: "Flag", what: "Content is flagged by a report or our word list. A person on the team reviews it. Nothing happens automatically." },
   { step: "Warn", what: "First or minor breaks: the content is hidden and you get a warning." },
-  { step: "Suspend", what: "Repeated or serious breaks: you can read GG but can't post, comment, gg or follow for 1 to 30 days." },
+  { step: "Suspend", what: "Repeated or serious breaks: you can read GG but can't post, comment, gg or scout for 1 to 30 days." },
   { step: "Ban", what: "Severe or repeated breaks after a suspension: the account is closed and its content is hidden." },
 ] as const;
 

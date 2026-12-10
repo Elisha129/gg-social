@@ -273,8 +273,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                 )}
               </div>
               {[
-                { label: "Followers", value: followers.count ?? 0 },
-                { label: "Following", value: following.count ?? 0 },
+                { label: "Scouts", value: followers.count ?? 0 },
+                { label: "Scouting", value: following.count ?? 0 },
                 { label: "Allies", value: allyCount.count ?? 0 },
               ].map((s) => (
                 <div key={s.label} data-spot className="glass min-w-0 rounded-[28px] p-4 sm:p-5">

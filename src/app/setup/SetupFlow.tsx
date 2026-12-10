@@ -915,11 +915,11 @@ function Squad({ save, pending }: { save: (fn: () => Promise<{ ok: boolean; erro
                 <button
                   type="button"
                   aria-pressed={on}
-                  aria-label={`Follow ${s.profile.display_name}`}
+                  aria-label={`Scout ${s.profile.display_name}`}
                   onClick={() => setPicked(toggle(picked, s.profile.id))}
                   className={`press h-9 shrink-0 rounded-full px-4 font-display text-xs font-black tracking-[0.12em] uppercase ${on ? "bg-frost/10 text-frost ring-1 ring-frost/25" : "bg-frost text-void"}`}
                 >
-                  {on ? "Following" : "Follow"}
+                  {on ? "Scouting" : "Scout"}
                 </button>
                 {d && <span className="sr-only">{d}</span>}
               </li>
@@ -929,7 +929,7 @@ function Squad({ save, pending }: { save: (fn: () => Promise<{ ok: boolean; erro
       )}
       <div className="flex justify-end">
         <button type="button" onClick={() => save(() => followMany(picked))} disabled={pending} className="btn-primary min-w-40 disabled:opacity-40">
-          {pending ? "Saving…" : picked.length ? `Follow ${picked.length}` : "Next"}
+          {pending ? "Saving…" : picked.length ? `Scout ${picked.length}` : "Next"}
         </button>
       </div>
     </div>

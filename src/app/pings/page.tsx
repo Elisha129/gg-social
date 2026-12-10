@@ -16,7 +16,7 @@ import { createClient, getUserId } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Pings" };
 
-const VERB: Record<Ping["kind"], string> = { gg: "gave you gg", reply: "replied", follow: "followed you", ally: "is now your ally" };
+const VERB: Record<Ping["kind"], string> = { gg: "gave you gg", reply: "replied", follow: "scouted you", ally: "is now your ally" };
 
 type Row = Ping & { others: Ping["who"][] };
 
@@ -141,7 +141,7 @@ export default async function PingsPage() {
           className="mt-8"
           icon="pings"
           title="No pings yet."
-          body="Pings arrive when players gg, follow or ALLY you. A GP is the fastest way to get one."
+          body="Pings arrive when players gg, scout or ALLY you. A GP is the fastest way to get one."
           action={{ href: "/create?type=gp", label: "Post your first GP" }}
         />
       ) : (

@@ -24,7 +24,7 @@ export function BlockButton({ targetId, username, blocked }: { targetId: string;
   return (
     <div role="alertdialog" aria-label={`Block @${username}?`} className="glass w-full rounded-[22px] p-4 text-sm sm:max-w-sm">
       <p className="font-bold">Block @{username}?</p>
-      <p className="mt-1 text-frost/80">You stop following each other, you won&apos;t see their posts or replies, and they can&apos;t follow you, reply to you or send you an ALLY request. They aren&apos;t told.</p>
+      <p className="mt-1 text-frost/80">You stop scouting each other, you won&apos;t see their posts or replies, and they can&apos;t scout you, reply to you or send you an ALLY request. They aren&apos;t told.</p>
       {err && <p role="alert" className="mt-2 text-pink">{err}</p>}
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={() => setAsking(false)} className="btn-ghost flex-1">Cancel</button>

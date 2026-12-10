@@ -115,7 +115,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
                 tab === t ? "bg-frost text-void shadow-[0_0_24px_rgb(244_242_255/.25)]" : "text-muted hover:text-frost"
               }`}
             >
-              {t === "all" ? "For you" : "Following"}
+              {t === "all" ? "For you" : "Scouting"}
             </Link>
           ))}
           <span className="ms-auto hidden font-mono text-[11px] tracking-[0.18em] text-muted uppercase sm:block sm:pr-4">{posts.length} posts</span>
@@ -142,7 +142,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
                   <EmptyState
                     icon="feed"
                     title="Your feed is quiet."
-                    body="Follow 3 players to fill it. Their posts land here first."
+                    body="Scout 3 players to fill it. Their posts land here first."
                     action={{ href: "/search", label: "Find players" }}
                   />
                 ) : (

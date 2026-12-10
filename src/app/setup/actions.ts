@@ -257,7 +257,7 @@ export async function followMany(ids: string[]): Promise<Result> {
       .upsert(list.map((following_id) => ({ follower_id: uid, following_id })), { onConflict: "follower_id,following_id", ignoreDuplicates: true });
     if (error) {
       console.error("setup follows", error.code, error.message);
-      return { ok: false, error: "Could not follow. Try again." };
+      return { ok: false, error: "Could not scout. Try again." };
     }
   }
   await mark("squad", "done");
