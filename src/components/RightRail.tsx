@@ -7,7 +7,6 @@ import { DropTip } from "./Tips";
 import { NextGamePick } from "./NextGamePick";
 import type { Pick } from "@/lib/skill";
 import type { Loadout } from "@/lib/cosmetics";
-import { PlayerCard } from "./PlayerCard";
 import { VerifiedBadge } from "./VerifiedBadge";
 
 type Score = { score: number; percentile: number | null; player_type: "skilled" | "persistent" | null; provisional?: boolean };
@@ -16,7 +15,6 @@ type Score = { score: number; percentile: number | null; player_type: "skilled" 
 export function RightRail({
   me,
   mine,
-  loadout,
   rank,
   steamLinked,
   drop,
@@ -26,7 +24,7 @@ export function RightRail({
 }: {
   me: ProfileLite;
   mine: Score | undefined;
-  /** Equipped cosmetics (e.g. the Welcome Cap from setup), so the rail card matches the profile card. */
+  /** Kept for callers; the rail no longer draws the holo card. */
   loadout?: Loadout;
   rank: number | null;
   steamLinked?: boolean;
@@ -37,14 +35,34 @@ export function RightRail({
 }) {
   return (
     <aside className="sticky top-20 hidden space-y-6 self-start lg:block">
-      <PlayerCard profile={me} score={mine?.score ?? null} percentile={mine?.percentile ?? null} rank={rank} type={mine?.player_type ?? null} gg={drop.total} loadout={loadout} mine steamLinked={steamLinked} provisional={mine?.provisional} />
+      {/* The holo card lives on the profile only (founder meeting 08/12): here, a compact link to it. */}
+      <Link href={`/u/${me.username}`} data-spot className="glass press flex items-center gap-3 rounded-[22px] p-4 hover:bg-frost/5">
+        <Avatar profile={me} size="md" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-bold">{me.display_name}</span>
+          <span className="block truncate font-mono text-xs text-muted">
+            {mine ? (
+              <>
+                <span className="text-cyan">{Math.round(mine.score)}</span> GG score{rank ? ` · #${rank}` : ""}
+                {mine.provisional ? " · provisional" : ""}
+              </>
+            ) : steamLinked ? (
+              "Score lands after your first sync"
+            ) : (
+              "Unranked · tap to see your card"
+            )}
+          </span>
+        </span>
+        <span className="eyebrow shrink-0">Card →</span>
+      </Link>
 
       <NextGamePick picks={picks} compact />
 
-      <nav aria-label="Play together" className="grid grid-cols-2 gap-2">
+      <nav aria-label="Play together" className="grid grid-cols-3 gap-2">
         {[
           { href: "/match", t: "Match", d: "Rivals and teammates" },
           { href: "/ask", t: "Ask", d: "Experts answer" },
+          { href: "/onair", t: "On air", d: "Stream live" },
         ].map((l) => (
           <Link key={l.href} href={l.href} data-spot className="glass press rounded-[22px] p-4 hover:bg-frost/5">
             <span className="type-title block text-2xl">{l.t}</span>

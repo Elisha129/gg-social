@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ViewTransition } from "react";
-import { deletePost } from "@/app/actions";
 import { ago, compact } from "@/lib/format";
 import { hueOf } from "@/lib/art";
 import { unoptimized } from "@/lib/img";
@@ -10,6 +9,7 @@ import { Avatar } from "./Avatar";
 import { GameArt } from "./GameArt";
 import { LikeButton } from "./LikeButton";
 import { ReportButton } from "./ReportButton";
+import { PostOwnerActions } from "./PostOwnerActions";
 import { VerifiedBadge } from "./VerifiedBadge";
 
 /** Feed card: glass with a pointer spotlight; the tagged game lends its colour and cover art. */
@@ -104,11 +104,7 @@ export function PostCard({
               </span>
             )}
             {myId === post.author_id && (
-              <form action={deletePost.bind(null, post.id)} className="ms-auto">
-                <button type="submit" className="h-9 px-2 font-mono text-[11px] tracking-wider text-muted uppercase hover:text-frost">
-                  Delete
-                </button>
-              </form>
+              <PostOwnerActions postId={post.id} body={post.body} editable={post.kind === "post"} />
             )}
             {myId && myId !== post.author_id && (
               <span className="ms-auto">

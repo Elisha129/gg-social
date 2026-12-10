@@ -5,10 +5,12 @@ import { PageTitle } from "@/components/PageTitle";
 import { getDropProgress, getScores, scoreOrProvisional } from "@/lib/data";
 import { getLoadout } from "@/lib/loadout";
 import { createClient, getUserId } from "@/lib/supabase/server";
-import type { Game, Platform, Profile } from "@/lib/types";
+import type { Game, Platform, Profile, ProfileLite } from "@/lib/types";
 import { ProfileForm } from "./ProfileForm";
 import { ProRequest, type ProRequestInfo } from "./ProRequest";
 import { SteamLink } from "./SteamLink";
+import { AccountSettings } from "./AccountSettings";
+import { PROFILE_LITE } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Edit card" };
 
@@ -33,6 +35,13 @@ export default async function SettingsPage() {
   const score = await scoreOrProvisional(supabase, scores, me);
   const rank = [...scores.entries()].sort((a, b) => b[1].score - a[1].score).findIndex(([id]) => id === me) + 1 || null;
   if (!profile.data) redirect("/login");
+  // Account section: sign-in email and blocked players (0014).
+  const [{ data: authUser }, { data: blockRows }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.from("user_blocks").select("blocked_id").eq("blocker_id", me).order("created_at", { ascending: false }),
+  ]);
+  const blockedIds = (blockRows ?? []).map((r) => r.blocked_id as string);
+  const { data: blockedProfiles } = blockedIds.length ? await supabase.from("profiles").select(PROFILE_LITE).in("id", blockedIds) : { data: [] };
   const { data: proReq } = await supabase
     .from("verification_requests")
     .select("status, created_at, decided_at")
@@ -61,10 +70,11 @@ export default async function SettingsPage() {
         <SteamLink steamId={profile.data.steam_id64} syncedAt={(profile.data as { steam_synced_at?: string | null }).steam_synced_at ?? null} />
         <ProRequest isPro={profile.data.is_verified} last={(proReq ?? null) as ProRequestInfo} />
       </ProfileForm>
-      <section aria-labelledby="account-h" className="glass mt-8 flex flex-wrap items-center justify-between gap-4 rounded-[24px] p-5">
+      <AccountSettings email={authUser.user?.email ?? ""} username={profile.data.username} blocked={(blockedProfiles ?? []) as ProfileLite[]} />
+      <section aria-labelledby="logout-h" className="glass mt-8 flex flex-wrap items-center justify-between gap-4 rounded-[24px] p-5">
         <div>
-          <h2 id="account-h" className="font-display text-xl font-black uppercase" style={{ fontStretch: "80%" }}>
-            Account
+          <h2 id="logout-h" className="font-display text-xl font-black uppercase" style={{ fontStretch: "80%" }}>
+            Log out
           </h2>
           <p className="text-sm text-muted">Log out of GG on this device.</p>
         </div>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Avatar } from "@/components/Avatar";
 import { GameArt } from "@/components/GameArt";
+import { PlatformChip } from "@/components/PlatformChip";
 import { Logo } from "@/components/Logo";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { AVATAR_MARKS, avatarMarkDataUri, type AvatarMarkId } from "@/lib/avatar-marks";
@@ -189,6 +190,7 @@ export function SetupFlow({ init }: { init: SetupInit }) {
               {step === "games" && (
                 <Games
                   all={init.games}
+                  mine={plats}
                   picked={plays}
                   main={main}
                   onToggle={(id) => {
@@ -553,7 +555,13 @@ function AvatarStep({
       if (r.ok) onPreview(r.url);
       return r;
     });
-  void seed;
+  // Start the mark grid at a different mark per player, so new accounts don't all grab the same first one.
+  const marks = useMemo(() => {
+    let h = 0;
+    for (const c of seed || "gg") h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const k = h % AVATAR_MARKS.length;
+    return [...AVATAR_MARKS.slice(k), ...AVATAR_MARKS.slice(0, k)];
+  }, [seed]);
   return (
     <div className="space-y-6">
       <label className="glass press flex cursor-pointer items-center gap-4 rounded-[22px] p-4 ring-1 ring-frost/10 hover:ring-cyan/50">
@@ -581,7 +589,7 @@ function AvatarStep({
       <div>
         <p className="eyebrow mb-3">Or pick a GG mark</p>
         <ul className="grid grid-cols-6 gap-2 sm:gap-3">
-          {AVATAR_MARKS.map((m) => (
+          {marks.map((m) => (
             <li key={m.id}>
               <button
                 type="button"
@@ -637,31 +645,56 @@ function Platforms({ all, picked, onToggle }: { all: Platform[]; picked: string[
 
 // --- 4. YOUR GAMES ---------------------------------------------------------------
 
-function Games({ all, picked, main, onToggle, onMain }: { all: Game[]; picked: number[]; main: number | null; onToggle: (id: number) => void; onMain: (id: number) => void }) {
+function Games({ all, mine, picked, main, onToggle, onMain }: { all: Game[]; mine: string[]; picked: number[]; main: number | null; onToggle: (id: number) => void; onMain: (id: number) => void }) {
   const [q, setQ] = useState("");
-  const shown = q ? all.filter((g) => g.name.toLowerCase().includes(q.toLowerCase())) : all;
+  // Games on the player's own platforms first; "All games" shows the rest too.
+  const [onlyMine, setOnlyMine] = useState(mine.length > 0);
+  const fits = (g: Game) => !mine.length || !g.platforms?.length || g.platforms.some((p) => mine.includes(p));
+  const searched = q ? all.filter((g) => g.name.toLowerCase().includes(q.toLowerCase())) : all;
+  const shown = (onlyMine && !q ? searched.filter((g) => fits(g) || picked.includes(g.id)) : searched)
+    .slice()
+    .sort((a, b) => Number(fits(b)) - Number(fits(a)));
   return (
     <div className="space-y-4">
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search games" aria-label="Search games" className="field-line" />
+      {mine.length > 0 && (
+        <div role="group" aria-label="Which games to show" className="flex flex-wrap items-center gap-2 text-sm">
+          <button type="button" aria-pressed={onlyMine} onClick={() => setOnlyMine(true)} className={`press rounded-full px-3 py-1 font-bold ${onlyMine ? "bg-frost text-void" : "text-muted ring-1 ring-frost/15"}`}>
+            On my platforms
+          </button>
+          <button type="button" aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)} className={`press rounded-full px-3 py-1 font-bold ${!onlyMine ? "bg-frost text-void" : "text-muted ring-1 ring-frost/15"}`}>
+            All games
+          </button>
+        </div>
+      )}
       {picked.length > 0 && (
         <p className="text-sm text-muted" aria-live="polite">
           <span className="num text-cyan">{picked.length}</span> picked · tap <span className="font-bold text-frost">Make main</span> on a picked game to switch your Main.
         </p>
       )}
-      <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         {shown.map((g) => {
           const on = picked.includes(g.id);
           const isMain = main === g.id;
+          const plats = (g.platforms ?? []).slice().sort((a, b) => Number(mine.includes(b)) - Number(mine.includes(a)));
           return (
             <li key={g.id} className="relative">
               <button
                 type="button"
                 aria-pressed={on}
                 onClick={() => onToggle(g.id)}
-                className={`press relative block aspect-[4/5] w-full overflow-hidden rounded-[18px] transition-[box-shadow,opacity] ${on ? "shadow-[0_0_0_2px_#19e6ff,0_10px_30px_-10px_rgb(25_230_255/.6)]" : "opacity-70 ring-1 ring-frost/10 hover:opacity-100"}`}
+                className={`press relative block aspect-[16/10] w-full overflow-hidden rounded-[18px] transition-[box-shadow,opacity] ${on ? "shadow-[0_0_0_2px_#19e6ff,0_10px_30px_-10px_rgb(25_230_255/.6)]" : "opacity-80 ring-1 ring-frost/10 hover:opacity-100"}`}
               >
-                <GameArt name={g.name} className="absolute inset-0 size-full" label={false} />
-                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-void via-void/70 to-transparent p-2 pt-6 text-left text-[12px] leading-tight font-bold">{g.name}</span>
+                <GameArt name={g.name} cover={g.cover_url} className="absolute inset-0 size-full" />
+                <span className="absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-gradient-to-t from-void via-void/80 to-transparent p-2 pt-8 text-left">
+                  <span className="text-[12px] leading-tight font-bold">{g.name}</span>
+                  {plats.length > 0 && (
+                    <span className="flex flex-wrap gap-1" aria-label={`On ${plats.join(", ")}`}>
+                      {plats.slice(0, 3).map((p) => <PlatformChip key={p} id={p} dim={mine.length > 0 && !mine.includes(p)} />)}
+                      {plats.length > 3 && <span className="font-mono text-[9px] text-muted">+{plats.length - 3}</span>}
+                    </span>
+                  )}
+                </span>
                 {isMain && <span className="su-pop absolute top-2 left-2 rounded-full bg-pink px-2 py-0.5 font-mono text-[10px] font-bold tracking-[0.15em] text-void uppercase">Main</span>}
               </button>
               {on && !isMain && (
@@ -882,11 +915,11 @@ function Squad({ save, pending }: { save: (fn: () => Promise<{ ok: boolean; erro
                 <button
                   type="button"
                   aria-pressed={on}
-                  aria-label={`Follow ${s.profile.display_name}`}
+                  aria-label={`Scout ${s.profile.display_name}`}
                   onClick={() => setPicked(toggle(picked, s.profile.id))}
                   className={`press h-9 shrink-0 rounded-full px-4 font-display text-xs font-black tracking-[0.12em] uppercase ${on ? "bg-frost/10 text-frost ring-1 ring-frost/25" : "bg-frost text-void"}`}
                 >
-                  {on ? "Following" : "Follow"}
+                  {on ? "Scouting" : "Scout"}
                 </button>
                 {d && <span className="sr-only">{d}</span>}
               </li>
@@ -896,7 +929,7 @@ function Squad({ save, pending }: { save: (fn: () => Promise<{ ok: boolean; erro
       )}
       <div className="flex justify-end">
         <button type="button" onClick={() => save(() => followMany(picked))} disabled={pending} className="btn-primary min-w-40 disabled:opacity-40">
-          {pending ? "Saving…" : picked.length ? `Follow ${picked.length}` : "Next"}
+          {pending ? "Saving…" : picked.length ? `Scout ${picked.length}` : "Next"}
         </button>
       </div>
     </div>

@@ -9,7 +9,7 @@ export function FollowButton({ targetId, following, followsMe, size = "md" }: { 
   const [on, setOn] = useOptimistic(following);
   const [pops, setPops] = useState(0);
   const [pending, startTransition] = useTransition();
-  const label = on ? "Following" : followsMe ? "Follow back" : "Follow";
+  const label = on ? "Scouting" : followsMe ? "Scout back" : "Scout";
 
   return (
     <button

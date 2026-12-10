@@ -2,7 +2,8 @@
 export function Ticker({ items }: { items: { k: string; v: string | null; hot?: boolean }[] }) {
   const row = (
     <div className="flex shrink-0 items-center">
-      {items.map((it, i) => (
+      {/* Only real numbers: a stat we don't have yet is left out, not drawn as a striped placeholder. */}
+      {items.filter((it) => it.v != null).map((it, i) => (
         <span key={i} className="flex items-center gap-3 px-6">
           <span className="font-mono text-[11px] tracking-[0.18em] text-muted uppercase">{it.k}</span>
           {it.v == null ? (
