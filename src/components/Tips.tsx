@@ -7,8 +7,8 @@ import { HelpTip } from "./HelpTip";
 
 export function SocialTip({ className }: { className?: string }) {
   return (
-    <HelpTip id="gg-follow-ally" title="gg, follow, ALLY" className={className}>
-      <b className="text-frost">gg</b> a post you rate: it counts toward their next drop. <b className="text-frost">Follow</b> to see their posts in
+    <HelpTip id="gg-follow-ally" title="gg, SCOUT, ALLY" className={className}>
+      <b className="text-frost">gg</b> a post you rate: it counts toward their next drop. <b className="text-frost">Scout</b> a player to see their posts in
       your feed. <b className="text-frost">ALLY</b> goes both ways: they accept, and you count as allies on each other&apos;s profile.
     </HelpTip>
   );

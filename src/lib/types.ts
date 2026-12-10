@@ -18,7 +18,7 @@ export type Profile = {
 
 export type ProfileLite = Pick<Profile, "id" | "username" | "display_name" | "avatar_url" | "is_verified">;
 
-export type Game = { id: number; name: string; slug: string; steam_appid: number | null };
+export type Game = { id: number; name: string; slug: string; steam_appid: number | null; cover_url?: string | null; platforms?: string[] };
 export type Platform = { id: string; name: string; sort: number };
 
 export type ContentKind = "post" | "gp" | "story";

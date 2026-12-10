@@ -72,8 +72,8 @@ function Blocked({ s }: { s: Standing }) {
         </h1>
         <p className="mt-4 text-frost/90">
           {banned
-            ? "Your account was permanently banned for breaking the GG community guidelines. You can't post, comment, give gg or follow."
-            : "Your account is suspended for breaking the GG community guidelines. While it lasts you can't post, comment, give gg or follow."}
+            ? "Your account was permanently banned for breaking the GG community guidelines. You can't post, comment, give gg or scout players."
+            : "Your account is suspended for breaking the GG community guidelines. While it lasts you can't post, comment, give gg or scout players."}
         </p>
         <dl className="mt-5 grid gap-3 border-t border-frost/10 pt-4 text-sm">
           {s.reason && (

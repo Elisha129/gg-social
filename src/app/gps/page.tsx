@@ -46,7 +46,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
               tab === t ? "bg-frost text-void" : "bg-void/40 text-frost/75 hover:text-frost"
             }`}
           >
-            {t === "all" ? "For you" : "Following"}
+            {t === "all" ? "For you" : "Scouting"}
           </Link>
         ))}
       </div>
@@ -59,8 +59,8 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
                 <EmptyState
                   className="w-full max-w-md"
                   icon="gp"
-                  title="No GP's from your follows."
-                  body="Follow players to see their clips here, or watch everything in For you."
+                  title="No GP's from players you scout."
+                  body="Scout players to see their clips here, or watch everything in For you."
                   action={{ href: "/gps", label: "Watch For you" }}
                 />
               ) : (

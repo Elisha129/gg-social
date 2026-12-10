@@ -48,6 +48,12 @@ export function Dock({ me }: { me: ProfileLite | null }) {
   
   return (
     <>
+      {/* Scrim under the dock: content scrolls into a fade, never a hard cut behind the glass. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-28 bg-[linear-gradient(180deg,transparent,rgb(8_7_15/.92)_70%)] transition-opacity duration-300"
+        style={{ opacity: hidden && !sheet ? 0 : 1 }}
+      />
       <nav
         aria-label="Primary"
         className="fixed inset-x-0 z-40 flex justify-center px-3 transition-transform duration-300 ease-[var(--ease-out)]"

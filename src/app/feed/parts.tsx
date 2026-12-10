@@ -60,8 +60,8 @@ export async function FeedTicker({ me, steamLinked }: { me: string | null; steam
           ]}
         />
       </div>
-      {/* Desktop: the rail card right beside it already shows the sealed score and its one CTA. */}
-      {me && !myScore && <Unranked variant="strip" mine steamLinked={steamLinked} className="-mt-2 mb-6 lg:hidden" />}
+      {/* No score yet: one clear next step, on every screen size. */}
+      {me && !myScore && <Unranked variant="strip" mine steamLinked={steamLinked} className="-mt-2 mb-6" />}
     </>
   );
 }

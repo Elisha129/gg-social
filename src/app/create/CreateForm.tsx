@@ -413,7 +413,7 @@ export function CreateForm({
             {error}
           </p>
         )}
-        {kind === "story" && !error && <p className="font-mono text-[11px] text-muted">Your followers see it in their stories row. It disappears after 24 hours.</p>}
+        {kind === "story" && !error && <p className="font-mono text-[11px] text-muted">Players who scout you see it in their stories row. It disappears after 24 hours.</p>}
       </div>
     </form>
   );

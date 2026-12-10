@@ -170,7 +170,11 @@ export function splitPings(pings: Ping[]) {
  * Capped like the old list (it used getPings(…, 30)).
  */
 export async function countPingsToday(supabase: SupabaseClient, me: string, cap = 30): Promise<number> {
-  const since = new Date(Date.now() - 86_400_000).toISOString();
+  // Unread: since the last visit to Pings (0014), and never older than 7 days.
+  const { data: priv } = await supabase.from("profile_private").select("pings_seen_at").eq("profile_id", me).maybeSingle();
+  const week = Date.now() - 7 * 86_400_000;
+  const seen = priv?.pings_seen_at ? new Date(priv.pings_seen_at as string).getTime() : 0;
+  const since = new Date(Math.max(week, seen)).toISOString();
   const head = { count: "exact" as const, head: true };
   const [likes, replies, follows, allies] = await Promise.all([
     supabase.from("post_likes").select("post_id, posts!inner(author_id)", head).eq("posts.author_id", me).neq("profile_id", me).gt("created_at", since),
