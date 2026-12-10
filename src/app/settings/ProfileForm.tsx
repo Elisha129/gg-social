@@ -143,7 +143,7 @@ export function ProfileForm({
               <input
                 name="username"
                 required
-                pattern="[a-z0-9_]{3,20}"
+                pattern="gg|[a-z0-9_]{3,20}"
                 defaultValue={profile.username}
                 readOnly={tokenLocked}
                 autoCapitalize="none"
