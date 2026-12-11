@@ -10,6 +10,7 @@ import { GameArt } from "./GameArt";
 import { GgPost } from "./gg/GgPost";
 import { LikeButton } from "./LikeButton";
 import { ReportButton } from "./ReportButton";
+import { ShareButton } from "./ShareButton";
 import { PostOwnerActions } from "./PostOwnerActions";
 import { VerifiedBadge } from "./VerifiedBadge";
 
@@ -105,6 +106,7 @@ export function PostCard({
                 <span className="num">{compact(post.comment_count)}</span>
               </span>
             )}
+            <ShareButton postId={post.id} title={post.body} />
             {myId === post.author_id && (
               <PostOwnerActions postId={post.id} body={post.body} editable={post.kind === "post"} />
             )}

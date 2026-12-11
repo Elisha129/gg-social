@@ -9,6 +9,7 @@ import { GpPlayer } from "@/components/GpPlayer";
 import { GgPost } from "@/components/gg/GgPost";
 import { LikeButton } from "@/components/LikeButton";
 import { ReportButton } from "@/components/ReportButton";
+import { ShareButton } from "@/components/ShareButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { hydratePosts } from "@/lib/data";
 import { compact } from "@/lib/format";
@@ -105,6 +106,8 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
                             <span className="num text-[11px] text-frost/85">{compact(g.comment_count)}</span>
                             <span className="sr-only">replies</span>
                           </Link>
+                          <span aria-hidden className="h-px w-7 bg-frost/12" />
+                          <ShareButton postId={g.id} title={g.body} variant="rail" />
                           <span aria-hidden className="h-px w-7 bg-frost/12" />
                           <span className="flex w-full flex-col items-center gap-1 py-2.5">
                             <svg viewBox="0 0 24 24" className="size-[22px] text-frost/70" aria-hidden>
