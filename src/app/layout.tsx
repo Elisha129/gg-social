@@ -33,6 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {isSupabaseConfigured ? (
           <>
             <PointerFx />
+            <div aria-hidden className="scan-light" />
             {/* data-chrome: hidden during full-screen moments (see HideChrome). display: contents keeps the sticky header working. */}
             <div data-chrome className="contents">
               <Header />

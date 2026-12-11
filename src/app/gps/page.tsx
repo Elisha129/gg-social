@@ -6,6 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { GameArt } from "@/components/GameArt";
 import { EmptyState } from "@/components/EmptyState";
 import { GpPlayer } from "@/components/GpPlayer";
+import { GgPost } from "@/components/gg/GgPost";
 import { LikeButton } from "@/components/LikeButton";
 import { ReportButton } from "@/components/ReportButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -84,7 +85,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
                       <Image src={g.thumbnail_url} alt="" aria-hidden fill sizes="64px" unoptimized={unoptimized(g.thumbnail_url)} className="hidden scale-125 object-cover opacity-50 blur-3xl saturate-150 sm:block" />
                     )}
                     <div aria-hidden className="absolute inset-0 hidden bg-[radial-gradient(ellipse_at_center,transparent_30%,#08070f_85%)] sm:block" />
-                    <div className="relative h-full w-full overflow-hidden sm:mt-14 sm:mb-[100px] sm:h-[calc(100%-156px)] sm:w-auto sm:aspect-[9/16] sm:rounded-[32px] sm:shadow-[0_40px_120px_-20px_rgb(0_0_0/.9),0_0_0_1px_rgb(244_242_255/.12)]">
+                    <GgPost postId={g.id} liked={g.liked_by_me} count={g.like_count} author={a?.display_name} className="relative h-full w-full overflow-hidden sm:mt-14 sm:mb-[100px] sm:h-[calc(100%-156px)] sm:w-auto sm:aspect-[9/16] sm:rounded-[32px] sm:shadow-[0_40px_120px_-20px_rgb(0_0_0/.9),0_0_0_1px_rgb(244_242_255/.12)]">
                       <GpPlayer first={i === 0} src={g.media_type === "video" ? g.media_url : null} poster={g.thumbnail_url ?? (g.media_type === "image" ? g.media_url : null)} label={g.body} />
                       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-void/70 to-transparent" />
                       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-void via-void/60 to-transparent" />
@@ -136,7 +137,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
                           {g.duration_s && <span className="num text-[11px] text-frost/70">{clock(Number(g.duration_s))}</span>}
                         </div>
                       </div>
-                    </div>
+                    </GgPost>
                   </section>
                 );
               })}

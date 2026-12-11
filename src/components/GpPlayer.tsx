@@ -15,6 +15,7 @@ export function GpPlayer({ src, poster, label, first = false }: { src: string | 
   const ref = useRef<HTMLVideoElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [paused, setPaused] = useState(false);
   const posterSrc = poster ? optimizedPoster(poster) : undefined;
 
@@ -42,6 +43,7 @@ export function GpPlayer({ src, poster, label, first = false }: { src: string | 
     play.observe(el);
     ahead.observe(el);
     return () => {
+      if (pending.current) clearTimeout(pending.current);
       play.disconnect();
       ahead.disconnect();
     };
@@ -65,10 +67,20 @@ export function GpPlayer({ src, poster, label, first = false }: { src: string | 
             bar.current?.style.setProperty("--p", String(v.duration ? v.currentTime / v.duration : 0));
           }}
           onClick={() => {
-            const v = ref.current!;
-            if (v.paused) v.play().catch(() => {});
-            else v.pause();
-            setPaused(v.paused);
+            // Single tap = pause/play, but wait out the double-tap window: a double-tap is a gg, not two toggles.
+            if (pending.current) {
+              clearTimeout(pending.current);
+              pending.current = null;
+              return;
+            }
+            pending.current = setTimeout(() => {
+              pending.current = null;
+              const v = ref.current;
+              if (!v) return;
+              if (v.paused) v.play().catch(() => {});
+              else v.pause();
+              setPaused(v.paused);
+            }, 260);
           }}
         />
       ) : poster ? (
