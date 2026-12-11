@@ -443,3 +443,12 @@ html:has([data-fullscreen]) [data-chrome] {
   from { opacity: 0; transform: translateY(4px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
+
+/* GP rail: one slab with the brand's 45° cut corner (top-left), dark glass, hairline edge. */
+@utility gp-rail {
+  position: relative;
+  background: rgb(8 7 15 / 0.42);
+  @apply backdrop-blur-xl;
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px);
+  box-shadow: inset 0 0 0 1px rgb(244 242 255 / 0.14);
+}

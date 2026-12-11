@@ -7,8 +7,10 @@ import { unoptimized } from "@/lib/img";
 import type { PostView } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { GameArt } from "./GameArt";
+import { GgPost } from "./gg/GgPost";
 import { LikeButton } from "./LikeButton";
 import { ReportButton } from "./ReportButton";
+import { ShareButton } from "./ShareButton";
 import { PostOwnerActions } from "./PostOwnerActions";
 import { VerifiedBadge } from "./VerifiedBadge";
 
@@ -34,7 +36,8 @@ export function PostCard({
     <article data-spot className="glass reveal overflow-hidden rounded-[22px]" style={{ ["--i" as string]: index }}>
       {/* game colour wash along the top edge */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-24 opacity-60" style={{ background: `radial-gradient(60% 100% at 15% 0%, hsl(${hue} 90% 60% / .22), transparent 70%)` }} />
-      <div className="relative flex gap-3.5 p-4 sm:p-5">
+      {/* Double-tap anywhere on the card (not on a control) = gg. */}
+      <GgPost postId={post.id} liked={post.liked_by_me} count={post.like_count} author={a?.display_name} className="relative flex gap-3.5 p-4 sm:p-5">
         <Link href={href} className="shrink-0" aria-label={a ? `${a.display_name} profile` : "Player"}>
           {avatarTransition && a ? (
             <ViewTransition name={`avatar-${a.username}`} share="morph" default="none">
@@ -103,6 +106,7 @@ export function PostCard({
                 <span className="num">{compact(post.comment_count)}</span>
               </span>
             )}
+            <ShareButton postId={post.id} title={post.body} />
             {myId === post.author_id && (
               <PostOwnerActions postId={post.id} body={post.body} editable={post.kind === "post"} />
             )}
@@ -113,7 +117,7 @@ export function PostCard({
             )}
           </footer>
         </div>
-      </div>
+      </GgPost>
     </article>
   );
 }

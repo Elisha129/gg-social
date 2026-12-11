@@ -34,13 +34,10 @@ export function ReportButton({
 
   const trigger =
     variant === "rail" ? (
-      <button type="button" onClick={open} className="press flex flex-col items-center gap-1" aria-label={`Report this ${NOUN[type]}`}>
-        <span className="grid size-[52px] place-items-center rounded-full bg-void/45 backdrop-blur-md" style={{ boxShadow: "inset 0 0 0 1px rgb(244 242 255 / .22)" }}>
-          <svg viewBox="0 0 24 24" className="size-5 text-frost" aria-hidden>
-            <path d="M5 21V4h11l-1.5 4L16 12H5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="miter" />
-          </svg>
-        </span>
-        <span className="font-mono text-[10px] tracking-wider text-frost/80 uppercase">Report</span>
+      <button type="button" onClick={open} className="press grid w-full place-items-center py-2.5 text-muted hover:text-frost" aria-label={`Report this ${NOUN[type]}`}>
+        <svg viewBox="0 0 24 24" className="size-[18px]" aria-hidden>
+          <path d="M5 21V4h11l-1.5 4L16 12H5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="miter" />
+        </svg>
       </button>
     ) : variant === "pill" ? (
       <button type="button" onClick={open} className="press inline-flex h-11 items-center justify-center rounded-full px-5 font-display text-xs font-black tracking-[0.1em] text-muted uppercase ring-1 ring-frost/15 hover:text-frost">
