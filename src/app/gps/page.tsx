@@ -90,31 +90,37 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
                       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-void/70 to-transparent" />
                       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-void via-void/60 to-transparent" />
 
-                      <div className="absolute right-3 bottom-28 z-10 flex flex-col items-center gap-5 sm:bottom-8">
+                      {/* Rail: author circle on top, then one cut-corner glass slab (brand panel shape), hairline-separated. */}
+                      <div className="absolute right-3 bottom-28 z-10 flex flex-col items-center gap-3 sm:bottom-8">
                         <Link href={a ? `/u/${a.username}` : "#"} aria-label="Author profile" className="press">
                           <Avatar profile={a} size="md" ring="story" />
                         </Link>
-                        <LikeButton postId={g.id} liked={g.liked_by_me} count={g.like_count} variant="rail" />
-                        <Link href={`/post/${g.id}`} className="press flex flex-col items-center gap-1">
-                          <span className="grid size-[52px] place-items-center rounded-full bg-void/45 backdrop-blur-md" style={{ boxShadow: "inset 0 0 0 1px rgb(244 242 255 / .22)" }}>
-                            <svg viewBox="0 0 24 24" className="size-5 text-frost" aria-hidden>
+                        <div className="gp-rail flex w-[58px] flex-col items-center px-1 py-1.5">
+                          <LikeButton postId={g.id} liked={g.liked_by_me} count={g.like_count} variant="rail" />
+                          <span aria-hidden className="h-px w-7 bg-frost/12" />
+                          <Link href={`/post/${g.id}`} className="press group flex w-full flex-col items-center gap-1 py-2.5">
+                            <svg viewBox="0 0 24 24" className="size-[22px] text-frost group-hover:text-white" aria-hidden>
                               <path d="M4 4h16v11H11l-5 5v-5H4z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="miter" />
                             </svg>
-                          </span>
-                          <span className="num text-xs text-frost">{compact(g.comment_count)}</span>
-                          <span className="sr-only">replies</span>
-                        </Link>
-                        <span className="flex flex-col items-center gap-1">
-                          <span className="grid size-[52px] place-items-center rounded-full bg-void/45 backdrop-blur-md" style={{ boxShadow: "inset 0 0 0 1px rgb(244 242 255 / .22)" }}>
-                            <svg viewBox="0 0 24 24" className="size-5 text-frost" aria-hidden>
+                            <span className="num text-[11px] text-frost/85">{compact(g.comment_count)}</span>
+                            <span className="sr-only">replies</span>
+                          </Link>
+                          <span aria-hidden className="h-px w-7 bg-frost/12" />
+                          <span className="flex w-full flex-col items-center gap-1 py-2.5">
+                            <svg viewBox="0 0 24 24" className="size-[22px] text-frost/70" aria-hidden>
                               <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" strokeWidth="2" />
                               <circle cx="12" cy="12" r="3" fill="currentColor" />
                             </svg>
+                            <span className="num text-[11px] text-frost/70">{compact(g.view_count)}</span>
+                            <span className="sr-only">views</span>
                           </span>
-                          <span className="num text-xs text-frost">{compact(g.view_count)}</span>
-                          <span className="sr-only">views</span>
-                        </span>
-                        {me && me !== g.author_id && <ReportButton type="gp" id={g.id} variant="rail" />}
+                          {me && me !== g.author_id && (
+                            <>
+                              <span aria-hidden className="h-px w-7 bg-frost/12" />
+                              <ReportButton type="gp" id={g.id} variant="rail" />
+                            </>
+                          )}
+                        </div>
                       </div>
 
                       <div className="absolute right-20 bottom-28 left-4 z-10 space-y-2 [text-shadow:0_1px_3px_rgb(8_7_15/.95)] sm:bottom-8">

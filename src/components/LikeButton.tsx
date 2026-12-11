@@ -34,21 +34,19 @@ function Pill({ variant }: { variant: "row" | "rail" }) {
   );
 
   if (variant === "rail") {
+    // Sits inside the GP rail slab: bare type, no circle. Given = Pink "gg" with a lit underline.
     return (
-      <button type="button" aria-pressed={liked} aria-label={label} onClick={toggle} className="press flex flex-col items-center gap-1.5">
+      <button type="button" aria-pressed={liked} aria-label={label} onClick={toggle} className="press group flex w-full flex-col items-center gap-1 py-2">
         <span
           ref={counter}
           key={bumps}
-          className="grid size-[52px] place-items-center rounded-full font-display text-lg font-black backdrop-blur-md"
-          style={{
-            background: liked ? GIVEN : "rgb(8 7 15 / .45)",
-            boxShadow: liked ? "0 0 28px rgb(255 46 136 / .55)" : "inset 0 0 0 1px rgb(244 242 255 / .22)",
-            animation: pop,
-          }}
+          className={`relative font-display text-[22px] leading-none font-black transition-colors ${liked ? "text-pink" : "text-frost group-hover:text-white"}`}
+          style={{ animation: pop }}
         >
           gg
+          <span aria-hidden className={`absolute inset-x-0 -bottom-1.5 mx-auto h-[2px] origin-center bg-pink transition-transform duration-300 ${liked ? "scale-x-100" : "scale-x-0"}`} />
         </span>
-        <span className="num text-xs text-frost [text-shadow:0_1px_3px_rgb(8_7_15/.9)]">{num}</span>
+        <span className="num mt-1 text-[11px] text-frost/85">{num}</span>
       </button>
     );
   }
