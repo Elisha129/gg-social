@@ -13,7 +13,8 @@ export function SyncChip({ syncedAt }: { syncedAt: string | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [at, setAt] = useState(syncedAt);
-  const stale = !at || Date.now() - new Date(at).getTime() > 3 * 86_400_000;
+  const [now] = useState(() => Date.now());
+  const stale = !at || now - new Date(at).getTime() > 3 * 86_400_000;
   return (
     <p className={`flex items-center gap-2 font-mono text-[11px] ${stale ? "text-frost" : "text-muted"}`}>
       <span className={`size-1.5 rounded-full ${pending ? "live-dot bg-cyan" : stale ? "bg-pink" : "bg-cyan"}`} aria-hidden />
