@@ -120,6 +120,26 @@ export async function setVerified(form: FormData) {
   back(tab, error ? explain(error.message) : done, keep(form));
 }
 
+/** Bulk PRO: approve every ticked request in one go. form: pick = "<profile uuid>:<request id>" (repeated). */
+export async function setVerifiedMany(form: FormData) {
+  const { supabase } = await requireAdmin();
+  const picks = form
+    .getAll("pick")
+    .map(String)
+    .slice(0, 50)
+    .map((v) => v.split(":"))
+    .filter(([t, r]) => UUID_RE.test(t ?? "") && /^\d{1,18}$/.test(r ?? ""));
+  if (!picks.length) back("pro", "Tick at least one request.");
+  let ok = 0;
+  let firstError: string | undefined;
+  for (const [target, request] of picks) {
+    const { error } = await supabase.rpc("admin_set_verified", { target, verified: true, request: Number(request), note: null });
+    if (error) firstError ??= error.message;
+    else ok++;
+  }
+  back("pro", firstError ? `${ok} of ${picks.length} given PRO. ${explain(firstError)}` : `PRO tag given to ${ok} player${ok === 1 ? "" : "s"}.`);
+}
+
 export async function hideContent(form: FormData) {
   const { supabase } = await requireAdmin();
   const type = str(form, "type", 12);

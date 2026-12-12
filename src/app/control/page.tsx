@@ -7,8 +7,17 @@ import { compact, num } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { REPORT_CATEGORIES } from "@/app/report/categories";
 import {
-  addWord, dismissFlag, hideContent, lock, removeWord, setVerified, updateDropSettings,
+  addWord, dismissFlag, hideContent, lock, removeWord, setVerified, setVerifiedMany, updateDropSettings,
 } from "./actions";
+import { FlagHotkeys } from "./Hotkeys";
+
+/** Flagged words in the excerpt get a highlight, so the reason for an auto flag is visible at a glance. */
+function highlight(text: string, words: string[] | null) {
+  const list = (words ?? []).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!list.length) return text;
+  const re = new RegExp(`(${list.join("|")})`, "gi");
+  return text.split(re).map((part, i) => (i % 2 ? <mark key={i} className="rounded bg-pink/30 px-0.5 text-frost">{part}</mark> : part));
+}
 import { DailyBars, NamedBars } from "./Charts";
 import { CONTROL_COOKIE, passKey } from "./key";
 import { Gate } from "./Gate";
@@ -215,6 +224,8 @@ async function Flags() {
   for (const h of (history ?? []) as { profile_id: string }[]) strikes.set(h.profile_id, (strikes.get(h.profile_id) ?? 0) + 1);
 
   return (
+    <>
+    <FlagHotkeys />
     <ul className="space-y-3">
       {flags.map((f) => {
         const p = people.get(f.profile_id);
@@ -230,7 +241,7 @@ async function Flags() {
                 ? `/u/${p.username}`
                 : null;
         return (
-          <li key={f.id} data-spot className="glass rounded-[24px] p-5">
+          <li key={f.id} data-flag data-spot className="glass rounded-[24px] p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Who p={p} />
               <span className="flex flex-wrap items-center gap-2 font-mono text-[11px] tracking-[0.15em] text-muted uppercase">
@@ -240,7 +251,7 @@ async function Flags() {
               </span>
             </div>
             {f.excerpt && (
-              <blockquote className="mt-4 rounded-2xl border-l-2 border-pink bg-abyss/60 px-4 py-3 break-words whitespace-pre-wrap text-frost/90" dir="auto">{f.excerpt}</blockquote>
+              <blockquote className="mt-4 rounded-2xl border-l-2 border-pink bg-abyss/60 px-4 py-3 break-words whitespace-pre-wrap text-frost/90" dir="auto">{highlight(f.excerpt, f.matched_words)}</blockquote>
             )}
             <p className="mt-3 flex flex-wrap items-center gap-2">
               {f.category && <span className="rounded-full bg-cyan/10 px-3 py-1 font-mono text-xs text-cyan ring-1 ring-cyan/30">{CATEGORY[f.category] ?? f.category}</span>}
@@ -249,7 +260,7 @@ async function Flags() {
               ))}
               {f.reason && <span className="text-sm text-frost/80" dir="auto">“{f.reason}”</span>}
               {r && <span className="text-xs text-muted">reported by @{r.username}</span>}
-              {contentHref && <Link href={contentHref} className="ms-auto text-xs text-muted underline hover:text-frost">Open</Link>}
+              {contentHref && <Link href={contentHref} data-key="o" className="ms-auto text-xs text-muted underline hover:text-frost">Open</Link>}
             </p>
             <div className="mt-4 flex flex-wrap items-start gap-2">
               {f.target_type !== "profile" && (
@@ -258,12 +269,12 @@ async function Flags() {
                   <input type="hidden" name="id" value={f.target_id} />
                   <input type="hidden" name="flag" value={f.id} />
                   <input type="hidden" name="reason" value={f.category ? `Report: ${CATEGORY[f.category] ?? f.category}` : "Flag review"} />
-                  <button className={`${SMALL} bg-frost text-void`}>Hide {KIND[f.target_type] ?? f.target_type}</button>
+                  <button data-key="h" className={`${SMALL} bg-frost text-void`}>Hide {KIND[f.target_type] ?? f.target_type}</button>
                 </form>
               )}
               <form action={dismissFlag}>
                 <input type="hidden" name="flag" value={f.id} />
-                <button className={`${SMALL} ${TONE.quiet}`}>Dismiss</button>
+                <button data-key="d" className={`${SMALL} ${TONE.quiet}`}>Dismiss</button>
               </form>
               {p && (
                 <div className="basis-full">
@@ -275,6 +286,7 @@ async function Flags() {
         );
       })}
     </ul>
+    </>
   );
 }
 
@@ -294,7 +306,14 @@ async function Pro() {
   return (
     <div className="grid gap-8 lg:grid-cols-2">
       <section>
-        <p className="eyebrow mb-3">Requests · {requests.length}</p>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <p className="eyebrow">Requests · {requests.length}</p>
+          {requests.length > 1 && (
+            <form id="pro-bulk" action={setVerifiedMany}>
+              <button className={`${SMALL} ${TONE.cyan}`}>Give PRO to ticked</button>
+            </form>
+          )}
+        </div>
         {requests.length ? (
           <ul className="space-y-3">
             {requests.map((r) => {
@@ -302,7 +321,12 @@ async function Pro() {
               return (
                 <li key={r.id} data-spot className="glass rounded-[24px] p-5">
                   <div className="flex items-center justify-between gap-3">
-                    <Who p={people.get(r.profile_id)} />
+                    {requests.length > 1 && (
+                      <input type="checkbox" name="pick" value={`${r.profile_id}:${r.id}`} form="pro-bulk" aria-label="Tick for bulk PRO" className="size-5 shrink-0 accent-[#19e6ff]" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <Who p={people.get(r.profile_id)} />
+                    </div>
                     <span className="font-mono text-[11px] text-muted">{date(r.created_at)}</span>
                   </div>
                   {c && (

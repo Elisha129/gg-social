@@ -4,6 +4,9 @@ import { AccountGate } from "@/components/AccountGate";
 import { Header } from "@/components/Header";
 import { PointerFx } from "@/components/PointerFx";
 import { SetupNotice } from "@/components/SetupNotice";
+import { Toaster } from "@/components/ux/Toaster";
+import { ScrollMemory } from "@/components/ux/ScrollMemory";
+import { PullToRefresh } from "@/components/ux/PullToRefresh";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import "./globals.css";
 
@@ -41,6 +44,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-[calc(10rem+env(safe-area-inset-bottom))] sm:pt-8">
               <AccountGate>{children}</AccountGate>
             </main>
+            <Toaster />
+            <ScrollMemory />
+            <PullToRefresh />
           </>
         ) : (
           <SetupNotice />

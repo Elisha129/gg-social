@@ -1,5 +1,6 @@
 "use client";
 
+import { FormError } from "@/components/ux/FormError";
 import { useActionState } from "react";
 import { goOnAir, type FormState } from "@/app/actions";
 
@@ -16,7 +17,7 @@ export function GoLiveForm({ url, title }: { url: string; title: string }) {
         <span className="font-mono text-[11px] tracking-[0.2em] text-muted uppercase">What are you playing</span>
         <input name="title" maxLength={80} defaultValue={title} placeholder="Ranked grind to Immortal" className="field-line w-full" />
       </label>
-      {state.error && <p role="alert" className="rounded-full bg-pink/15 px-4 py-2 text-sm text-pink">{state.error}</p>}
+      <FormError error={state.error} fix={state.fix} />
       <button disabled={pending} className="btn-primary w-full sm:w-auto">
         {pending ? "Going live" : "Go on air"}
       </button>

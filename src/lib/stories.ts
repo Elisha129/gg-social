@@ -24,7 +24,8 @@ const nowIso = () => new Date().toISOString();
 
 /**
  * Stories tray: live stories from players I follow, plus mine.
- * Unseen rings first, then most recent. Falls back to empty on any error.
+ * Unseen rings first; inside each group the players you interact with most (your gg and
+ * replies on their posts), then most recent. Falls back to empty on any error.
  */
 export async function getStoryTray(supabase: SupabaseClient, me: string | null): Promise<StoryTray> {
   if (!me) return { mine: null, people: [] };
@@ -46,10 +47,26 @@ export async function getStoryTray(supabase: SupabaseClient, me: string | null):
   if (others.length === 0) return { mine: { count: mineCount }, people: [] };
 
   const otherIds = [...new Set(others.map((s) => s.author_id))];
-  const [{ data: people }, { data: views }] = await Promise.all([
+  const [{ data: people }, { data: views }, { data: myGg }, { data: myReplies }] = await Promise.all([
     supabase.from("profiles").select(PROFILE_LITE).in("id", otherIds),
     supabase.from("post_views").select("post_id").eq("profile_id", me).in("post_id", others.map((s) => s.id)),
+    supabase.from("post_likes").select("posts!inner(author_id)").eq("profile_id", me).in("posts.author_id", otherIds).order("created_at", { ascending: false }).limit(500),
+    supabase.from("comments").select("posts!inner(author_id)").eq("author_id", me).in("posts.author_id", otherIds).order("created_at", { ascending: false }).limit(300),
   ]);
+  // Closeness: a reply counts double a gg.
+  const close = new Map<string, number>();
+  const authorOf = (r: unknown) => {
+    const p = (r as { posts?: { author_id?: string } | { author_id?: string }[] }).posts;
+    return (Array.isArray(p) ? p[0] : p)?.author_id;
+  };
+  for (const r of myGg ?? []) {
+    const a = authorOf(r);
+    if (a) close.set(a, (close.get(a) ?? 0) + 1);
+  }
+  for (const r of myReplies ?? []) {
+    const a = authorOf(r);
+    if (a) close.set(a, (close.get(a) ?? 0) + 2);
+  }
   const pmap = new Map(((people ?? []) as ProfileLite[]).map((p) => [p.id, p]));
   const seen = new Set((views ?? []).map((v) => v.post_id as number));
 
@@ -60,7 +77,9 @@ export async function getStoryTray(supabase: SupabaseClient, me: string | null):
     const own = others.filter((s) => s.author_id === id);
     entries.push({ profile, seen: own.every((s) => seen.has(s.id)), latest: own[0].created_at });
   }
-  entries.sort((a, b) => Number(a.seen) - Number(b.seen) || b.latest.localeCompare(a.latest));
+  entries.sort(
+    (a, b) => Number(a.seen) - Number(b.seen) || (close.get(b.profile.id) ?? 0) - (close.get(a.profile.id) ?? 0) || b.latest.localeCompare(a.latest),
+  );
   return { mine: { count: mineCount }, people: entries };
 }
 

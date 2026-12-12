@@ -11,7 +11,7 @@ import { LikeButton } from "@/components/LikeButton";
 import { ReportButton } from "@/components/ReportButton";
 import { ShareButton } from "@/components/ShareButton";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
-import { hydratePosts } from "@/lib/data";
+import { filterFeed, hydratePosts } from "@/lib/data";
 import { compact } from "@/lib/format";
 import { unoptimized } from "@/lib/img";
 import { clock } from "@/lib/media";
@@ -32,7 +32,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
     query = query.in("author_id", [me, ...(f ?? []).map((r) => r.following_id)]);
   }
   const { data: rows } = await query;
-  const gps = await hydratePosts(supabase, (rows ?? []) as FeedPost[], me);
+  const gps = await hydratePosts(supabase, await filterFeed(supabase, (rows ?? []) as FeedPost[], me), me);
 
   return (
     <div className="fixed inset-x-0 top-14 bottom-0 z-0 bg-void">
@@ -76,7 +76,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
               )}
             </div>
           ) : (
-            <div className="no-scrollbar h-full snap-y snap-mandatory overflow-y-auto">
+            <div data-scroll-memory="gps" data-scroll-root className="no-scrollbar h-full snap-y snap-mandatory overflow-y-auto">
               {gps.map((g, i) => {
                 const a = g.author;
                 return (

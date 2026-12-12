@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 /**
  * Sticky "You" bar on long lists (Ranks). It hides while the player's real row (`targetId`) is on
- * screen, so it never sits on top of, or duplicates, the row it points to.
+ * screen, so it never sits on top of, or duplicates, the row it points to. Tap it to jump to your row.
  */
 export function PinnedMe({ targetId, children }: { targetId: string; children: React.ReactNode }) {
   const [visible, setVisible] = useState(false);
@@ -21,7 +21,17 @@ export function PinnedMe({ targetId, children }: { targetId: string; children: R
       style={{ bottom: "calc(env(safe-area-inset-bottom) + 96px)" }}
       aria-hidden={visible || undefined}
     >
-      {children}
+      <button
+        type="button"
+        aria-label="Jump to your row"
+        tabIndex={visible ? -1 : 0}
+        onClick={() =>
+          document.getElementById(targetId)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" })
+        }
+        className="press block w-full text-left"
+      >
+        {children}
+      </button>
     </div>
   );
 }

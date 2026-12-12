@@ -24,6 +24,10 @@ import { EmptyState } from "@/components/EmptyState";
 import { DropTip, PlayerTypeTip, ProTip, SocialTip } from "@/components/Tips";
 import { RankCta, Unranked } from "@/components/Unranked";
 import { NextGamePick } from "@/components/NextGamePick";
+import { ProfileShare } from "@/components/ux/ProfileShare";
+import { EditInPlace } from "@/components/ux/EditInPlace";
+import { RotationReorder } from "@/components/ux/RotationReorder";
+import { SyncChip } from "@/components/ux/SyncChip";
 import { SkillBreakdown } from "@/components/SkillBreakdown";
 import { getNextPicks, getOverallDetail, getPlayerGameScores } from "@/lib/skill";
 import { COUNTER_FLOOR, getDropProgress, getPublicStats, getScores, hydratePosts, scoreOrProvisional } from "@/lib/data";
@@ -73,7 +77,8 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
     supabase.from("post_feed").select("*").eq("kind", tab === "gps" ? "gp" : "post").eq("author_id", profile.id).order("created_at", { ascending: false }).limit(30),
     me && !isMe ? supabase.from("follows").select("follower_id").eq("follower_id", me).eq("following_id", profile.id).maybeSingle() : Promise.resolve({ data: null }),
     me && !isMe ? supabase.from("follows").select("follower_id").eq("follower_id", profile.id).eq("following_id", me).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from("profile_games").select("platform_id, games(id, name, cover_url)").eq("profile_id", profile.id),
+    // "*" so the shelf still loads before 0018 adds profile_games.position.
+    supabase.from("profile_games").select("*, games(id, name, cover_url)").eq("profile_id", profile.id),
     getScores(supabase),
     getDropProgress(supabase, profile.id),
     supabase.from("posts").select("id").eq("author_id", profile.id).limit(500),
@@ -100,8 +105,11 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const platformList = ((platforms.data ?? []) as unknown as PlatformRow[]).filter((p) => p.platforms).sort((a, b) => a.platforms!.sort - b.platforms!.sort);
   const favList = ((favs.data ?? []) as unknown as FavRow[]).filter((f) => f.games).map((f) => f.games!);
   const favIds = new Set(favList.map((g) => g.id));
-  type PlayRow = { platform_id: string | null; games: { id: number; name: string; cover_url: string | null } | null };
-  const playRows = ((plays.data ?? []) as unknown as PlayRow[]).filter((p) => p.games);
+  type PlayRow = { platform_id: string | null; position?: number | null; games: { id: number; name: string; cover_url: string | null } | null };
+  // Player's own order first (Reorder Rotation), new games (position 0) after, in the order added.
+  const playRows = ((plays.data ?? []) as unknown as PlayRow[])
+    .filter((p) => p.games)
+    .sort((a, b) => (a.position || 1e6) - (b.position || 1e6));
   // Where this player plays each game (0012): every game on the shelf carries a platform tag.
   const platOf = new Map(playRows.map((p) => [p.games!.id, p.platform_id]));
   const coverOf = new Map(playRows.map((p) => [p.games!.id, p.games!.cover_url]));
@@ -126,7 +134,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const ggSeries = perDay((likeRows ?? []).map((l) => l.created_at));
 
   const action = isMe ? (
-    <div className="flex gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+    <div className="grid grid-cols-2 gap-2 whitespace-nowrap sm:flex sm:flex-wrap">
       <Link href="/settings" className="press inline-flex h-11 items-center justify-center rounded-full bg-frost/10 px-6 font-display text-sm font-black tracking-[0.1em] uppercase ring-1 ring-frost/20 backdrop-blur-md hover:bg-frost/15">
         Edit card
       </Link>
@@ -135,6 +143,20 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         <span aria-hidden className="size-2 rounded-full bg-pink" />
         {onAir ? "On air" : "Go on air"}
       </Link>
+      <ProfileShare
+        path={`/u/${profile.username}`}
+        draft={{
+          display: profile.display_name,
+          token: profile.username,
+          tokenOk: true,
+          typing: false,
+          avatar: profile.avatar_url,
+          seed: profile.id,
+          main: mainName,
+          rank: score ? { kind: "score", score: score.score, percentile: score.percentile, type: score.player_type, provisional: Boolean(score.provisional) } : { kind: "sealed" },
+          frame: loadout.frame,
+        }}
+      />
     </div>
   ) : me && iBlocked ? (
     <div className="flex flex-wrap items-center gap-3">
@@ -287,9 +309,17 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             </div>
             <div className="min-w-0 flex-1 pb-2 sm:basis-[22rem]">
               <div className="flex min-w-0 items-center gap-3">
-                <h1 className={`type-poster line-clamp-2 min-w-0 text-4xl [overflow-wrap:anywhere] sm:text-6xl lg:text-7xl ${nameLook.className}`} style={nameLook.style} dir="auto">
-                  {profile.display_name}
-                </h1>
+                {isMe && !official ? (
+                  <EditInPlace field="display_name" value={profile.display_name}>
+                    <h1 className={`type-poster line-clamp-2 min-w-0 text-4xl [overflow-wrap:anywhere] sm:text-6xl lg:text-7xl ${nameLook.className}`} style={nameLook.style} dir="auto">
+                      {profile.display_name}
+                    </h1>
+                  </EditInPlace>
+                ) : (
+                  <h1 className={`type-poster line-clamp-2 min-w-0 text-4xl [overflow-wrap:anywhere] sm:text-6xl lg:text-7xl ${nameLook.className}`} style={nameLook.style} dir="auto">
+                    {profile.display_name}
+                  </h1>
+                )}
                 <Badge badge={loadout.badge} size={34} />
                 {profile.is_verified && <VerifiedBadge className="scale-125" />}
               </div>
@@ -319,10 +349,20 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
             </div>
           )}
 
-          {profile.bio && (
-            <p className="mt-5 max-w-prose px-1 text-[16px] leading-relaxed whitespace-pre-wrap text-frost/90 sm:px-6" dir="auto">
-              {profile.bio}
-            </p>
+          {isMe ? (
+            <div className="mt-5 max-w-prose px-1 sm:px-6">
+              <EditInPlace field="bio" value={profile.bio ?? ""} emptyLabel="+ Add a bio">
+                <p className="text-[16px] leading-relaxed whitespace-pre-wrap text-frost/90" dir="auto">
+                  {profile.bio}
+                </p>
+              </EditInPlace>
+            </div>
+          ) : (
+            profile.bio && (
+              <p className="mt-5 max-w-prose px-1 text-[16px] leading-relaxed whitespace-pre-wrap text-frost/90 sm:px-6" dir="auto">
+                {profile.bio}
+              </p>
+            )
           )}
 
           {/* Score + stats */}
@@ -347,6 +387,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                   <RankCta steamLinked={steamLinked} />
                 </div>
               )}
+              {isMe && steamLinked && <SyncChip syncedAt={(profile as { steam_synced_at?: string | null }).steam_synced_at ?? null} />}
               {score?.provisional && isMe && !steamLinked && (
                 <Link href="/settings#steam-h" className="text-xs font-bold text-cyan underline-offset-4 hover:underline">
                   Link Steam for a measured score
@@ -411,9 +452,12 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                 <h2 className="type-poster mt-1 text-5xl">Rotation</h2>
               </div>
               {isMe && (
-                <Link href="/settings" className="eyebrow hover:text-frost">
-                  Edit →
-                </Link>
+                <span className="flex items-center gap-4">
+                  <RotationReorder games={playRows.map((p) => ({ id: p.games!.id, name: p.games!.name }))} />
+                  <Link href="/settings" className="eyebrow hover:text-frost">
+                    Edit →
+                  </Link>
+                </span>
               )}
             </div>
             {typeLabel || platformList.length || favList.length || playList.length ? (

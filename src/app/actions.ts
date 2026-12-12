@@ -8,8 +8,9 @@ import { safeNextPath } from "@/lib/safe-next";
 import { AGE_BLOCK_COOKIE, TERMS_VERSION } from "@/lib/setup";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { COUNTRY_CODES } from "@/lib/countries";
+import { explain, type Fix } from "@/lib/errors";
 
-export type FormState = { ok?: boolean; error?: string; message?: string };
+export type FormState = { ok?: boolean; error?: string; message?: string; fix?: Fix };
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const OFFICIAL_TOKEN = "gg";
@@ -151,18 +152,20 @@ export async function createPost(_: FormState, form: FormData): Promise<FormStat
   const { error } = await supabase.from("posts").insert({ author_id: me, body, game_id: gameId });
   if (error) {
     console.error("createPost", error.code, error.message);
-    return { error: "Could not post. Try again." };
+    return explain(error, "post");
   }
   revalidatePath("/feed");
   return { ok: true };
 }
 
-export async function deletePost(postId: number) {
+export async function deletePost(postId: number): Promise<FormState> {
   await requireUser();
   const supabase = await createClient();
-  await supabase.from("posts").delete().eq("id", postId);
+  const { error } = await supabase.from("posts").delete().eq("id", postId);
+  if (error) return { error: "Could not delete. Try again." };
   revalidatePath("/feed");
   revalidatePath(`/post/${postId}`);
+  return { ok: true };
 }
 
 export async function toggleLike(postId: number, like: boolean) {
@@ -181,16 +184,18 @@ export async function addComment(postId: number, _: FormState, form: FormData): 
   if (body.length > 500) return { error: "Max 500 characters." };
   const supabase = await createClient();
   const { error } = await supabase.from("comments").insert({ post_id: postId, author_id: me, body });
-  if (error) return { error: "Could not comment. Try again." };
+  if (error) return explain(error, "send your reply");
   revalidatePath(`/post/${postId}`);
   return { ok: true };
 }
 
-export async function deleteComment(commentId: number, postId: number) {
+export async function deleteComment(commentId: number, postId: number): Promise<FormState> {
   await requireUser();
   const supabase = await createClient();
-  await supabase.from("comments").delete().eq("id", commentId);
+  const { error } = await supabase.from("comments").delete().eq("id", commentId);
+  if (error) return { error: "Could not delete. Try again." };
   revalidatePath(`/post/${postId}`);
+  return { ok: true };
 }
 
 // --- Follows ----------------------------------------------------------------
@@ -261,7 +266,7 @@ export async function goOnAir(_: FormState, form: FormData): Promise<FormState> 
     .eq("id", me);
   if (error) {
     console.error("goOnAir", error.code, error.message);
-    return { error: "Could not go on air. Try again." };
+    return explain(error, "go on air");
   }
   revalidatePath("/onair");
   revalidatePath("/feed");
@@ -320,7 +325,7 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
     if (error.code === "23505") return { error: "That G TOKEN is taken." };
     if (error.hint === "username_cooldown") return { error: error.message };
     if (error.hint?.startsWith("token_")) return { error: "That G TOKEN is not available. Try another." };
-    return { error: "Could not save. Try again." };
+    return explain(error, "save");
   }
 
   // Platforms: checkbox "platform" + text "handle_<id>"
@@ -360,8 +365,14 @@ async function replaceGames(
   values: FormDataEntryValue[],
 ) {
   const ids = [...new Set(values.map(Number).filter(Boolean))];
+  // Keep the player's Rotation order (0018 position) for games that stay on the shelf.
+  const { data: before } = table === "profile_games" ? await supabase.from(table).select("*").eq("profile_id", me) : { data: null };
+  const posOf = new Map(((before ?? []) as { game_id: number; position?: number }[]).map((r) => [r.game_id, r.position]));
   await supabase.from(table).delete().eq("profile_id", me);
-  if (ids.length) await supabase.from(table).insert(ids.map((game_id) => ({ profile_id: me, game_id })));
+  if (ids.length)
+    await supabase.from(table).insert(
+      ids.map((game_id) => (posOf.get(game_id) ? { profile_id: me, game_id, position: posOf.get(game_id) } : { profile_id: me, game_id })),
+    );
 }
 
 /** Live G TOKEN check on the sign-up form (no account yet). */

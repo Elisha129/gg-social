@@ -33,7 +33,7 @@ export function SteamLink({ steamId, syncedAt }: { steamId: string | null; synce
     });
 
   return (
-    <section data-spot className="glass space-y-4 rounded-[28px] p-5 sm:p-6" aria-labelledby="steam-h">
+    <section data-spot data-keywords="steam sync link import score hours achievements" className="glass space-y-4 rounded-[28px] p-5 sm:p-6" aria-labelledby="steam-h">
       <div className="flex items-baseline justify-between">
         <h2 id="steam-h" className="eyebrow">
           Steam

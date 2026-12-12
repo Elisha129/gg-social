@@ -14,6 +14,7 @@ import { compact, num } from "@/lib/format";
 import { getGameRanking, getRankedGames } from "@/lib/skill";
 import { isOfficial } from "@/lib/official";
 import { createClient, getUserId } from "@/lib/supabase/server";
+import { RecentSearches } from "@/components/ux/RecentSearches";
 import type { FeedPost, ProfileLite } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Find" };
@@ -49,7 +50,7 @@ export default async function FindPage({ searchParams }: PageProps<"/search">) {
             <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
             <path d="M15.5 15.5L21 21" stroke="currentColor" strokeWidth="2" />
           </svg>
-          <input name="q" defaultValue={q} placeholder="Players, games" aria-label="Search" className="h-full flex-1 bg-transparent text-lg text-frost placeholder:text-muted/70 focus:outline-none" />
+          <input name="q" defaultValue={q} placeholder="Players, games, posts" aria-label="Search" className="h-full flex-1 bg-transparent text-lg text-frost placeholder:text-muted/70 focus:outline-none" />
           {q && (
             <Link href={`/search?tab=${tab}`} className="font-mono text-xs text-muted uppercase hover:text-frost">
               Clear
@@ -57,6 +58,8 @@ export default async function FindPage({ searchParams }: PageProps<"/search">) {
           )}
         </label>
       </form>
+      <RecentSearches q={q} />
+      {q && <TopResults q={q} tab={tab} me={me} />}
 
       <nav className="mt-4 inline-flex gap-1 sm:mt-6 rounded-full bg-void/50 p-1.5 ring-1 ring-frost/10 backdrop-blur-xl" aria-label="Find sections">
         {TABS.map((t) => (
@@ -85,16 +88,101 @@ export default async function FindPage({ searchParams }: PageProps<"/search">) {
   );
 }
 
+type Supa = Awaited<ReturnType<typeof createClient>>;
+
+/** Ids from a typo-tolerant search RPC, best match first; null when the RPC is missing (0018 not run). */
+async function fuzzyIds<T extends string | number>(supabase: Supa, fn: "search_players" | "search_games", q: string): Promise<T[] | null> {
+  const { data, error } = await supabase.rpc(fn, { q, lim: 30 });
+  if (error) return null;
+  return ((data ?? []) as { id: T }[]).map((r) => r.id);
+}
+
+function byOrder<R extends { id: string | number }>(rows: R[], ids: (string | number)[] | null): R[] {
+  if (!ids) return rows;
+  const at = new Map(ids.map((id, i) => [id, i]));
+  return [...rows].sort((a, b) => (at.get(a.id) ?? 99) - (at.get(b.id) ?? 99));
+}
+
+/**
+ * One search box: whatever tab you're on, the box also searches the other things. Games show as
+ * chips on the Players tab, players as chips on the Games tab, and matching posts below.
+ */
+async function TopResults({ q, tab, me }: { q: string; tab: Tab; me: string | null }) {
+  const supabase = await createClient();
+  const [gameIds, playerIds, postRows] = await Promise.all([
+    tab !== "games" ? fuzzyIds<number>(supabase, "search_games", q) : Promise.resolve(null),
+    tab === "games" ? fuzzyIds<string>(supabase, "search_players", q) : Promise.resolve(null),
+    supabase.from("post_feed").select("*").eq("kind", "post").eq("status", "visible").ilike("body", `%${q}%`).order("created_at", { ascending: false }).limit(3),
+  ]);
+  const [games, players] = await Promise.all([
+    tab !== "games"
+      ? gameIds
+        ? gameIds.length
+          ? supabase.from("games").select("id, name").in("id", gameIds.slice(0, 4))
+          : Promise.resolve({ data: [] as { id: number; name: string }[] })
+        : supabase.from("games").select("id, name").ilike("name", `%${q}%`).limit(4)
+      : Promise.resolve({ data: [] as { id: number; name: string }[] }),
+    tab === "games"
+      ? playerIds
+        ? playerIds.length
+          ? supabase.from("profiles").select(PROFILE_LITE).in("id", playerIds.slice(0, 4))
+          : Promise.resolve({ data: [] as ProfileLite[] })
+        : supabase.from("profiles").select(PROFILE_LITE).or(`username.ilike.*${q}*,display_name.ilike.*${q}*`).limit(4)
+      : Promise.resolve({ data: [] as ProfileLite[] }),
+  ]);
+  const posts = await hydratePosts(supabase, (postRows.data ?? []) as FeedPost[], me);
+  const g = byOrder((games.data ?? []) as { id: number; name: string }[], gameIds);
+  const p = byOrder((players.data ?? []) as ProfileLite[], playerIds);
+  if (!g.length && !p.length && !posts.length) return null;
+  return (
+    <section aria-label="Also matching" className="mt-4 space-y-3">
+      {(g.length > 0 || p.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[11px] tracking-[0.16em] text-muted uppercase">{g.length ? "Games" : "Players"}</span>
+          {g.map((x) => (
+            <Link key={x.id} href={`/search?game=${x.id}`} className="flex items-center gap-2 rounded-full py-1 ps-1 pe-3 text-sm ring-1 ring-frost/15 hover:bg-raised">
+              <GameArt name={x.name} label={false} className="size-6 rounded-full" />
+              {x.name}
+            </Link>
+          ))}
+          {p.map((x) => (
+            <Link key={x.id} href={`/u/${x.username}`} className="flex items-center gap-2 rounded-full py-1 ps-1 pe-3 text-sm ring-1 ring-frost/15 hover:bg-raised">
+              <Avatar profile={x} size="sm" />
+              {x.display_name}
+            </Link>
+          ))}
+        </div>
+      )}
+      {posts.length > 0 && (
+        <details className="group">
+          <summary className="cursor-pointer list-none font-mono text-[11px] tracking-[0.16em] text-muted uppercase hover:text-frost [&::-webkit-details-marker]:hidden">
+            Posts · {posts.length} <span className="group-open:hidden">· Show</span>
+          </summary>
+          <div className="mt-2 space-y-3">
+            {posts.map((x, i) => (
+              <PostCard key={x.id} post={x} myId={me} index={i} />
+            ))}
+          </div>
+        </details>
+      )}
+    </section>
+  );
+}
+
 async function Players({ q, me }: { q: string; me: string | null }) {
   const supabase = await createClient();
   let query = supabase.from("profiles").select(PROFILE_LITE).limit(30);
   // "New on GG" shows players who have claimed a tag; fresh "Player · player123456" accounts mid-setup
   // read as empty bots. Search still finds everyone.
-  query = q
-    ? query.or(`username.ilike.*${q}*,display_name.ilike.*${q}*`).order("username")
-    : query.not("token_claimed_at", "is", null).order("created_at", { ascending: false });
+  // Typo tolerant (0018): trigram match, best first. Falls back to a plain contains-match.
+  const fuzzy = q ? await fuzzyIds(supabase, "search_players", q) : null;
+  query = fuzzy
+    ? query.in("id", fuzzy)
+    : q
+      ? query.or(`username.ilike.*${q}*,display_name.ilike.*${q}*`).order("username")
+      : query.not("token_claimed_at", "is", null).order("created_at", { ascending: false });
   const { data } = await query;
-  const players = ((data ?? []) as ProfileLite[]).filter((p) => p.id !== me);
+  const players = byOrder((data ?? []) as ProfileLite[], fuzzy).filter((p) => p.id !== me);
   const ids = players.map((p) => p.id);
   const [scores, mains, plays] = await Promise.all([
     getScores(supabase, ids),
@@ -158,12 +246,16 @@ async function Players({ q, me }: { q: string; me: string | null }) {
 async function Games({ q }: { q: string }) {
   const supabase = await createClient();
   let query = supabase.from("games").select("id, name, cover_url, game_platforms(platform_id)").order("name").limit(60);
-  if (q) query = query.ilike("name", `%${q}%`);
+  const fuzzy = q ? await fuzzyIds(supabase, "search_games", q) : null;
+  if (fuzzy) query = query.in("id", fuzzy);
+  else if (q) query = query.ilike("name", `%${q}%`);
   const [{ data: games }, { data: plays }] = await Promise.all([query, supabase.from("profile_games").select("game_id").limit(5000)]);
   const counts = new Map<number, number>();
   for (const r of plays ?? []) counts.set(r.game_id, (counts.get(r.game_id) ?? 0) + 1);
   type G = { id: number; name: string; cover_url: string | null; game_platforms: { platform_id: string }[] | null };
-  const list = ((games ?? []) as unknown as G[]).sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
+  const list = fuzzy
+    ? byOrder((games ?? []) as unknown as G[], fuzzy)
+    : ((games ?? []) as unknown as G[]).sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
   if (!list.length) return <Empty icon="search" line={`No games match "${q}".`} sub="Try a shorter name, like part of the title." action={{ href: "/search?tab=games", label: "All games" }} />;
   return (
     <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -224,9 +316,11 @@ async function Ranks({ me, gameRank }: { me: string | null; gameRank: number | n
         <Empty icon="match" line="No ranks yet." sub="Scores land when players link Steam. Be first on the board." action={me ? { href: RANK_HREF, label: "Get ranked" } : undefined} />
       </>
     );
-  const { data } = await supabase.from("profiles").select(PROFILE_LITE).in("id", ranked.slice(0, 100).map(([id]) => id).concat(me ?? []));
-  const pmap = new Map(((data ?? []) as ProfileLite[]).map((p) => [p.id, p]));
   const myIdx = me ? ranked.findIndex(([id]) => id === me) : -1;
+  // Past the top 100: show the five players above and below you, so "Jump to me" has a row to land on.
+  const near = myIdx >= 100 ? ranked.slice(Math.max(100, myIdx - 5), myIdx + 6).map(([id, s], k) => ({ id, s, i: Math.max(100, myIdx - 5) + k })) : [];
+  const { data } = await supabase.from("profiles").select(PROFILE_LITE).in("id", ranked.slice(0, 100).map(([id]) => id).concat(near.map((n) => n.id), me ?? []));
+  const pmap = new Map(((data ?? []) as ProfileLite[]).map((p) => [p.id, p]));
   const myRow = myIdx >= 0 ? ranked[myIdx] : null;
 
   const podium = [1, 0, 2].map((i) => ranked[i]).filter(Boolean);
@@ -300,6 +394,38 @@ async function Ranks({ me, gameRank }: { me: string | null; gameRank: number | n
           );
         })}
       </ol>
+
+      {near.length > 0 && (
+        <>
+          <p className="eyebrow mt-8 mb-2 flex items-center gap-3">
+            <span className="h-px flex-1 bg-line" />
+            Near you
+            <span className="h-px flex-1 bg-line" />
+          </p>
+          <ol className="space-y-2">
+            {near.map(({ id, s, i }) => {
+              const p = pmap.get(id);
+              if (!p) return null;
+              const isMe = id === me;
+              return (
+                <li key={id} id={isMe ? "rank-me" : undefined}>
+                  <Link
+                    href={`/u/${p.username}`}
+                    data-spot
+                    className={`glass flex items-center gap-4 rounded-[20px] py-3 pr-5 pl-4 ${isMe ? "shadow-[0_0_0_1.5px_var(--color-cyan),0_0_30px_rgb(25_230_255/.25)]" : ""}`}
+                  >
+                    <span className="num w-10 text-right text-lg text-muted">{i + 1}</span>
+                    <Avatar profile={p} size="sm" />
+                    <span className="min-w-0 flex-1 truncate font-bold" dir="auto">{p.display_name}</span>
+                    {isMe && <span className="rounded-full bg-cyan px-2 py-0.5 font-mono text-[9px] font-bold tracking-widest text-void">YOU</span>}
+                    <span className="num text-lg text-cyan">{Math.round(s.score)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
 
       {me && !myRow && (
         <div className="sticky z-10 mt-4" style={{ bottom: "calc(env(safe-area-inset-bottom) + 96px)" }}>

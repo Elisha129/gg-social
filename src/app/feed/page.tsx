@@ -4,7 +4,7 @@ import { FinishCard } from "@/components/FinishCard";
 import { PostCard } from "@/components/PostCard";
 import { Suspense, ViewTransition } from "react";
 import { PostComposer } from "@/components/PostComposer";
-import { hydratePosts, PROFILE_LITE, STATUS_REASON, statusReason } from "@/lib/data";
+import { filterFeed, hydratePosts, PROFILE_LITE, STATUS_REASON, statusReason } from "@/lib/data";
 import { onAirCutoff } from "@/lib/onair";
 import { Avatar } from "@/components/Avatar";
 import { EmptyState } from "@/components/EmptyState";
@@ -12,6 +12,8 @@ import { createClient, getUserId } from "@/lib/supabase/server";
 import type { FeedPost, ProfileLite } from "@/lib/types";
 import { FeedRail, FeedStories, FeedTicker } from "./parts";
 import { RailSkeleton, StoriesSkeleton, TickerSkeleton } from "./skeletons";
+import { CaughtUpLine, NewSincePill } from "@/components/ux/CaughtUp";
+import { Fragment } from "react";
 
 export const metadata: Metadata = { title: "Feed" };
 
@@ -40,7 +42,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   ]);
   const live = (onAir ?? []) as (ProfileLite & { on_air_title: string | null })[];
   const blocked = mine && mine.status !== "active";
-  const posts = await hydratePosts(supabase, (rows ?? []) as FeedPost[], me);
+  const posts = await hydratePosts(supabase, await filterFeed(supabase, (rows ?? []) as FeedPost[], me), me);
   const first = (mine?.display_name ?? "player").split(" ")[0];
   // The first card per author carries the avatar view transition name (names must be unique).
   const seenAuthors = new Set<string>();
@@ -149,11 +151,19 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
                   <EmptyState icon="post" title="No posts yet." body="Be the first. Post a win, a tip or a take." action={{ href: "/create?type=post", label: "Write a post" }} />
                 )
               ) : (
-                posts.map((p, i) => {
-                  const morph = Boolean(p.author) && !seenAuthors.has(p.author_id);
-                  if (morph) seenAuthors.add(p.author_id);
-                  return <PostCard key={p.id} post={p} myId={me} index={i} avatarTransition={morph} />;
-                })
+                <>
+                  <NewSincePill times={posts.map((p) => p.created_at)} />
+                  {posts.map((p, i) => {
+                    const morph = Boolean(p.author) && !seenAuthors.has(p.author_id);
+                    if (morph) seenAuthors.add(p.author_id);
+                    return (
+                      <Fragment key={p.id}>
+                        {i > 0 && <CaughtUpLine above={posts[i - 1].created_at} below={p.created_at} />}
+                        <PostCard post={p} myId={me} index={i} avatarTransition={morph} />
+                      </Fragment>
+                    );
+                  })}
+                </>
               )}
             </div>
           </ViewTransition>

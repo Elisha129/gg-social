@@ -13,34 +13,53 @@ import { getDropProgress, getPings, PROFILE_LITE, splitPings, type Ping } from "
 import type { ProfileLite } from "@/lib/types";
 import { ago } from "@/lib/format";
 import { createClient, getUserId } from "@/lib/supabase/server";
+import { PingReply } from "./PingReply";
 
 export const metadata: Metadata = { title: "Pings" };
 
-const VERB: Record<Ping["kind"], string> = { gg: "gave you gg", reply: "replied", follow: "scouted you", ally: "is now your ally" };
+const VERB: Record<Ping["kind"], string> = { gg: "gave you gg", reply: "replied", mention: "mentioned you", follow: "scouted you", ally: "is now your ally" };
 
 type Row = Ping & { others: Ping["who"][] };
 
-/** Folds every gg on the same post into one row: "Kite, Rhino +4 gave you gg". */
-function fold(items: Ping[]): Row[] {
+/**
+ * Grouped pings: every gg on the same post is one row ("Kite +4 gave you gg"), so are replies on
+ * the same post, and scouts you already scout back. Scouts that still need a "Scout back" stay
+ * one per row, so the button is right there.
+ */
+function fold(items: Ping[], needsAction: (p: Ping) => boolean): Row[] {
   const out: Row[] = [];
-  const byPost = new Map<number, Row>();
+  const groups = new Map<string, Row>();
   for (const p of items) {
-    if (p.kind === "gg" && p.postId != null) {
-      const row = byPost.get(p.postId);
+    const key =
+      (p.kind === "gg" || p.kind === "reply") && p.postId != null ? `${p.kind}:${p.postId}` : p.kind === "follow" && !needsAction(p) ? "follow" : null;
+    if (key) {
+      const row = groups.get(key);
       if (row) {
-        row.others.push(p.who);
+        if (!row.others.some((o) => o?.id === p.who?.id) && row.who?.id !== p.who?.id) row.others.push(p.who);
         continue;
       }
       const fresh = { ...p, others: [] };
-      byPost.set(p.postId, fresh);
+      groups.set(key, fresh);
       out.push(fresh);
     } else out.push({ ...p, others: [] });
   }
   return out;
 }
 
+const TABS = [
+  { key: "all", label: "All" },
+  { key: "replies", label: "Replies" },
+  { key: "gg", label: "gg" },
+  { key: "social", label: "Scouts & allies" },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
+const inTab = (tab: Tab) => (p: Ping) =>
+  tab === "all" || (tab === "replies" && (p.kind === "reply" || p.kind === "mention")) || (tab === "gg" && p.kind === "gg") || (tab === "social" && (p.kind === "follow" || p.kind === "ally"));
+
 /** Pings: calm, dense rows. Drop progress pinned on top; today vs earlier. */
-export default async function PingsPage() {
+export default async function PingsPage({ searchParams }: PageProps<"/pings">) {
+  const tabParam = (await searchParams).tab;
+  const tab: Tab = TABS.some((t) => t.key === tabParam) ? (tabParam as Tab) : "all";
   const me = await getUserId();
   if (!me) redirect("/login");
   const supabase = await createClient();
@@ -57,16 +76,18 @@ export default async function PingsPage() {
   const { data: askers } = askIds.length ? await supabase.from("profiles").select(PROFILE_LITE).in("id", askIds) : { data: [] };
   const askerMap = new Map(((askers ?? []) as ProfileLite[]).map((p) => [p.id, p]));
   const requests = (asks ?? []).map((a) => ({ at: a.created_at as string, who: askerMap.get(a.requester_id as string) })).filter((r) => r.who);
-  const { today, earlier } = splitPings(pings);
+  const counts = Object.fromEntries(TABS.map((t) => [t.key, pings.filter((p) => unread(p.at) && inTab(t.key)(p)).length])) as Record<Tab, number>;
+  const { today, earlier } = splitPings(pings.filter(inTab(tab)));
   // Who I already follow among the people who followed me: the rest get a "Follow back" right in the row.
   const followerIds = [...new Set(pings.filter((p) => p.kind === "follow" && p.who).map((p) => p.who!.id))];
   const { data: back } = followerIds.length
     ? await supabase.from("follows").select("following_id").eq("follower_id", me).in("following_id", followerIds)
     : { data: [] };
   const followingBack = new Set((back ?? []).map((r) => r.following_id as string));
+  const needsBack = (p: Ping) => p.kind === "follow" && p.who != null && !followingBack.has(p.who.id);
   const groups = [
-    { title: "Today", items: fold(today) },
-    { title: "Earlier", items: fold(earlier) },
+    { title: "Today", items: fold(today, needsBack) },
+    { title: "Earlier", items: fold(earlier, needsBack) },
   ].filter((g) => g.items.length);
 
   return (
@@ -136,7 +157,23 @@ export default async function PingsPage() {
         </section>
       )}
 
-      {groups.length === 0 && requests.length === 0 ? (
+      <nav aria-label="Ping types" className="no-scrollbar -mx-4 mt-8 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        {TABS.map((t) => (
+          <Link
+            key={t.key}
+            href={t.key === "all" ? "/pings" : `/pings?tab=${t.key}`}
+            aria-current={tab === t.key ? "page" : undefined}
+            className={`press flex shrink-0 items-center gap-2 rounded-full px-4 py-2 font-display text-sm font-black tracking-[0.1em] uppercase ${tab === t.key ? "bg-frost text-void" : "text-muted ring-1 ring-frost/10 hover:text-frost"}`}
+          >
+            {t.label}
+            {counts[t.key] > 0 && <span className={`num rounded-full px-1.5 text-[11px] ${tab === t.key ? "bg-void/15" : "bg-cyan/15 text-cyan"}`}>{counts[t.key]}</span>}
+          </Link>
+        ))}
+      </nav>
+
+      {groups.length === 0 && tab !== "all" ? (
+        <p className="mt-8 text-sm text-muted">Nothing in {TABS.find((t) => t.key === tab)!.label} yet.</p>
+      ) : groups.length === 0 && requests.length === 0 ? (
         <EmptyState
           className="mt-8"
           icon="pings"
@@ -178,7 +215,7 @@ export default async function PingsPage() {
                       )}
                       {p.text && (
                         <span className="mt-0.5 block truncate text-sm text-muted" dir="auto">
-                          {p.kind === "reply" ? p.text : `“${p.text}”`}
+                          {p.kind === "reply" || p.kind === "mention" ? p.text : `“${p.text}”`}
                         </span>
                       )}
                     </span>
@@ -196,6 +233,7 @@ export default async function PingsPage() {
                       <FollowButton targetId={p.who!.id} following={false} followsMe size="sm" />
                     </span>
                   )}
+                  {(p.kind === "reply" || p.kind === "mention") && p.postId != null && p.others.length === 0 && <PingReply postId={p.postId} to={p.who?.display_name ?? "player"} />}
                 </li>
                 );
               })}

@@ -1,17 +1,19 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { deletePost } from "@/app/actions";
 import { editPost } from "@/app/account/actions";
-import { ConfirmAction } from "./ConfirmAction";
+import { UndoDelete } from "./ux/UndoDelete";
 
-/** Author's own tools on a post: Edit (text posts) and Delete, with a confirm step. */
+/** Author's own tools on a post: Edit (text posts) and Delete, with Undo instead of a confirm step. */
 export function PostOwnerActions({ postId, body, editable }: { postId: number; body: string; editable: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [text, setText] = useState(body);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const router = useRouter();
   const save = () =>
     start(async () => {
       setErr(null);
@@ -55,7 +57,7 @@ export function PostOwnerActions({ postId, body, editable }: { postId: number; b
           </dialog>
         </>
       )}
-      <ConfirmAction action={() => deletePost(postId)} question="Delete this post?" />
+      <UndoDelete action={() => deletePost(postId)} target="article, [data-post-root]" text="Post deleted" afterCommit={() => location.pathname.startsWith("/post/") && router.push("/feed")} />
     </span>
   );
 }

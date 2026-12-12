@@ -57,6 +57,34 @@ export function SignupForm({ countries }: { countries: { code: string; name: str
       clearTimeout(t);
     };
   }, [token]);
+  // G TOKEN ideas: when the token is gone, offer 3 free ones that are one tap away.
+  const [ideas, setIdeas] = useState<{ for: string; list: string[] }>({ for: "", list: [] });
+  useEffect(() => {
+    if (tokenState !== "taken" && tokenState !== "reserved" && tokenState !== "blocked") return;
+    if (tokenState === "blocked" && !display) return;
+    let live = true;
+    const base = tokenState === "blocked" ? "" : token;
+    const t = setTimeout(async () => {
+      const free: string[] = [];
+      for (const c of tokenCandidates(base, display)) {
+        if (free.length >= 3 || !live) break;
+        if ((await checkSignupToken(c)) === "ok") free.push(c);
+      }
+      if (live) setIdeas({ for: token, list: free });
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [tokenState, token, display]);
+  // Smart default: preselect the country from the browser's language region or time zone.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const guess = guessCountry();
+      if (guess && countries.some((c) => c.code === guess)) setCountry((cur) => cur || guess);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [countries]);
   const years = Array.from({ length: 100 }, (_, i) => new Date().getFullYear() - i);
 
   if (state.error === "under_13") return <TooYoung />;
@@ -104,6 +132,24 @@ export function SignupForm({ countries }: { countries: { code: string; name: str
           <span id="token-hint" aria-live="polite" className={`mt-2 block text-xs ${tokenState === "ok" ? "text-cyan" : tokenState && tokenState !== "checking" ? "text-pink" : "text-muted"}`}>
             {tokenState ? TOKEN_HINT[tokenState] : "How players find you. Lowercase, numbers, _."}
           </span>
+          {ideas.for === token && ideas.list.length > 0 && tokenState && tokenState !== "ok" && tokenState !== "checking" && (
+            <span className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted">Free:</span>
+              {ideas.list.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => {
+                    setToken(s);
+                    setTokenState("ok");
+                  }}
+                  className="rounded-full px-3 py-1 font-mono text-xs text-cyan ring-1 ring-cyan/40 hover:bg-cyan/10"
+                >
+                  @{s}
+                </button>
+              ))}
+            </span>
+          )}
         </label>
       </div>
       <label className="block">
@@ -157,4 +203,40 @@ export function SignupForm({ countries }: { countries: { code: string; name: str
       </p>
     </form>
   );
+}
+
+/** Free-token ideas, most natural first: name_gg, the_name, name + 2 digits, display-name slug. */
+function tokenCandidates(token: string, display: string): string[] {
+  const slug = display.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 16);
+  const roots = [...new Set([token, slug].filter((r) => r.length >= 3).map((r) => r.slice(0, 16)))];
+  const out: string[] = [];
+  const year2 = String(new Date().getFullYear()).slice(2);
+  for (const r of roots) {
+    out.push(`${r}_gg`, `the_${r}`.slice(0, 20), `${r}${year2}`, `${r}_${Math.floor(10 + Math.random() * 89)}`);
+  }
+  if (slug.length >= 3 && slug !== token) out.unshift(slug);
+  return [...new Set(out)].filter((c) => /^[a-z0-9_]{3,20}$/.test(c) && c !== token).slice(0, 8);
+}
+
+const TZ_COUNTRY: Record<string, string> = {
+  "Asia/Jerusalem": "IL", "Asia/Tel_Aviv": "IL", "Europe/London": "GB", "Europe/Berlin": "DE", "Europe/Paris": "FR",
+  "Europe/Madrid": "ES", "Europe/Rome": "IT", "Europe/Amsterdam": "NL", "Europe/Warsaw": "PL", "Europe/Moscow": "RU",
+  "Europe/Kiev": "UA", "Europe/Kyiv": "UA", "Europe/Istanbul": "TR", "America/New_York": "US", "America/Chicago": "US",
+  "America/Denver": "US", "America/Los_Angeles": "US", "America/Toronto": "CA", "America/Sao_Paulo": "BR",
+  "America/Mexico_City": "MX", "America/Argentina/Buenos_Aires": "AR", "Asia/Tokyo": "JP", "Asia/Seoul": "KR",
+  "Asia/Shanghai": "CN", "Asia/Kolkata": "IN", "Asia/Dubai": "AE", "Asia/Singapore": "SG", "Australia/Sydney": "AU",
+  "Australia/Melbourne": "AU", "Pacific/Auckland": "NZ",
+};
+
+function guessCountry(): string | null {
+  for (const l of navigator.languages ?? [navigator.language]) {
+    const region = l.split("-")[1];
+    if (region && /^[A-Za-z]{2}$/.test(region)) return region.toUpperCase();
+  }
+  if (navigator.language?.toLowerCase().startsWith("he")) return "IL";
+  try {
+    return TZ_COUNTRY[Intl.DateTimeFormat().resolvedOptions().timeZone] ?? null;
+  } catch {
+    return null;
+  }
 }

@@ -29,6 +29,7 @@ import {
   type Suggestion,
   type TokenStatus,
   type WelcomeDrop,
+  getSteamLibrary,
 } from "./actions";
 import { LiveCard, RotationStrip, type CardDraft, type RankView } from "./LiveCard";
 import { ShareCardButton } from "./ShareCard";
@@ -59,6 +60,29 @@ export type SetupInit = {
   frame: Cosmetic | null;
   habits: { weekly: number | null; years: number | null; genres: string[] };
 };
+
+/** Setup reads as 3 parts, not 7 chores: You · Games · Rank (the reveal is the reward). */
+const PHASES: { label: string; steps: SetupStep[] }[] = [
+  { label: "You", steps: ["identity", "avatar"] },
+  { label: "Games", steps: ["platforms", "games"] },
+  { label: "Rank", steps: ["rank", "squad"] },
+];
+const phaseOf = (s: SetupStep) => Math.max(0, PHASES.findIndex((p) => p.steps.includes(s)));
+
+/** Smart default: the device you're on says where you probably play. Only a pre-pick; one tap undoes it. */
+function devicePlatform(): string | null {
+  const ua = navigator.userAgent;
+  if (/PlayStation/i.test(ua)) return "playstation";
+  if (/Xbox/i.test(ua)) return "xbox";
+  if (/Nintendo/i.test(ua)) return "nintendo";
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return "mobile";
+  if (/Windows|Macintosh|Linux|CrOS/i.test(ua)) return "steam";
+  return null;
+}
+
+/** Unsaved picks survive a closed tab: restored when the player comes back to setup. */
+const LOCAL = "gg:setup";
+type LocalPicks = { plats?: string[]; plays?: number[]; main?: number | null; weekly?: number | null; years?: number | null; genres?: string[]; display?: string };
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -95,6 +119,44 @@ export function SetupFlow({ init }: { init: SetupInit }) {
   const [rank, setRank] = useState<RankView>(init.rank ?? { kind: "sealed" });
   const [frame, setFrame] = useState<Cosmetic | undefined>(init.frame ?? undefined);
 
+  const [steamLinked, setSteamLinked] = useState(init.steamLinked);
+  const [autoPlat, setAutoPlat] = useState<string | null>(null);
+
+  // Resume + smart defaults, after hydration (the server can't see this device or its storage).
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      let saved: LocalPicks = {};
+      try {
+        saved = JSON.parse(localStorage.getItem(`${LOCAL}:${init.id}`) ?? "{}") as LocalPicks;
+      } catch {}
+      if (!init.myPlatforms.length) {
+        if (saved.plats?.length) setPlats(saved.plats);
+        else {
+          const d = devicePlatform();
+          if (d && init.platforms.some((p) => p.id === d)) {
+            setPlats([d]);
+            setAutoPlat(d);
+          }
+        }
+      }
+      if (!init.myGames.length && saved.plays?.length) {
+        setPlays(saved.plays);
+        setMain(saved.main ?? saved.plays[0] ?? null);
+      }
+      if (init.habits.weekly == null && saved.weekly != null) setWeekly(saved.weekly);
+      if (init.habits.years == null && saved.years != null) setYears(saved.years);
+      if (!init.habits.genres.length && saved.genres?.length) setGenres(saved.genres);
+      if (!init.tokenClaimed && saved.display && (init.display === "Player" || !init.display)) setDisplay(saved.display);
+    });
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem(`${LOCAL}:${init.id}`, JSON.stringify({ plats, plays, main, weekly, years, genres, display } satisfies LocalPicks));
+    } catch {}
+  }, [init.id, plats, plays, main, weekly, years, genres, display]);
+
   const gameName = useMemo(() => new Map(init.games.map((g) => [g.id, g.name])), [init.games]);
   const platName = useMemo(() => new Map(init.platforms.map((p) => [p.id, p.name])), [init.platforms]);
   const idx = SETUP_STEPS.indexOf(step);
@@ -117,6 +179,8 @@ export function SetupFlow({ init }: { init: SetupInit }) {
     document.querySelector("[data-gg-setup]")?.scrollTo({ top: 0, behavior: "smooth" });
   };
   const advance = () => go(SETUP_STEPS[Math.min(idx + 1, SETUP_STEPS.length - 1)]);
+  /** After the combined Games screen: straight to Rank, or past it when Steam already ranked you. */
+  const afterGames = () => go(rank.kind === "score" ? "squad" : "rank");
   const back = () => idx > 0 && go(SETUP_STEPS[idx - 1]);
   const skip = () => start(async () => {
     await skipStep(step);
@@ -155,13 +219,19 @@ export function SetupFlow({ init }: { init: SetupInit }) {
         <main className="relative min-w-0 px-5 pt-5 pb-16 lg:order-1 lg:flex lg:min-h-svh lg:flex-col lg:justify-center lg:py-12">
           <div className="flex items-center gap-4">
             <Logo className="hidden h-7 w-auto lg:block" />
-            <ol className="flex flex-1 gap-1.5" aria-label={`Step ${idx + 1} of 7`}>
-              {SETUP_STEPS.map((s, i) => (
-                <li key={s} aria-current={i === idx ? "step" : undefined} className="flex-1">
-                  <span className={`block h-1 rounded-full transition-all duration-300 ${i === idx ? "bg-cyan shadow-[0_0_12px_rgb(25_230_255/.8)]" : i < idx ? "bg-frost/70" : "bg-line"}`} />
-                  <span className="sr-only">{STEP_LABEL[s]}</span>
-                </li>
-              ))}
+            <ol className="flex flex-1 gap-1.5" aria-label={`Part ${phaseOf(step) + 1} of 3`}>
+              {PHASES.map((ph, i) => {
+                const cur = phaseOf(step);
+                const within = i === cur ? (ph.steps.indexOf(step) + 1) / ph.steps.length : i < cur ? 1 : 0;
+                return (
+                  <li key={ph.label} aria-current={i === cur ? "step" : undefined} className="flex-1">
+                    <span className="block h-1 overflow-hidden rounded-full bg-line">
+                      <span className={`block h-full rounded-full transition-all duration-500 ${i === cur ? "bg-cyan shadow-[0_0_12px_rgb(25_230_255/.8)]" : "bg-frost/70"}`} style={{ width: `${within * 100}%` }} />
+                    </span>
+                    <span className={`mt-1.5 block font-mono text-[10px] tracking-[0.16em] uppercase ${i === cur ? "text-frost" : "text-muted"}`}>{ph.label}</span>
+                  </li>
+                );
+              })}
             </ol>
             <button type="button" onClick={skip} disabled={pending} className="eyebrow press shrink-0 hover:text-frost disabled:opacity-50">
               Skip
@@ -170,7 +240,7 @@ export function SetupFlow({ init }: { init: SetupInit }) {
 
           <section key={step} className="su-step mt-6 lg:mt-10" aria-labelledby="su-h">
             <p className="eyebrow">
-              Step {idx + 1} of 7 · {STEP_LABEL[step]}
+              Part {phaseOf(step) + 1} of 3 · {STEP_LABEL[step]}
             </p>
             <h1 id="su-h" className="type-poster mt-2 text-[44px] sm:text-[72px]">
               {HEAD[step][0]} <span className="text-holo">{HEAD[step][1]}</span>
@@ -193,6 +263,24 @@ export function SetupFlow({ init }: { init: SetupInit }) {
               {step === "avatar" && <AvatarStep seed={token} current={avatar} onPreview={setAvatar} save={save} pending={pending} />}
               {step === "platforms" && (
                 <div className="space-y-8">
+                  {!steamLinked && (
+                    <SteamFirst
+                      onLinked={(ids, r) => {
+                        setSteamLinked(true);
+                        if (!plats.includes("steam") && init.platforms.some((p) => p.id === "steam")) setPlats([...plats.filter((p) => p !== autoPlat || p === "steam"), "steam"]);
+                        const known = ids.filter((id) => gameName.has(id));
+                        if (known.length) {
+                          const merged = [...new Set([...known, ...plays])];
+                          setPlays(merged);
+                          setMain(main ?? merged[0] ?? null);
+                        }
+                        if (r) setRank({ kind: "score", ...r });
+                      }}
+                    />
+                  )}
+                  {autoPlat && plats.includes(autoPlat) && (
+                    <p className="-mb-4 font-mono text-[11px] text-muted">Picked from the device you&apos;re on. Tap to change.</p>
+                  )}
                   <Platforms all={init.platforms} picked={plats} onToggle={(id) => setPlats(toggle(plats, id))} />
                   <Habits
                     weekly={weekly}
@@ -202,6 +290,23 @@ export function SetupFlow({ init }: { init: SetupInit }) {
                     onYears={setYears}
                     onGenre={(id) => setGenres(genres.includes(id) ? genres.filter((g) => g !== id) : genres.length >= MAX_GENRES ? genres : [...genres, id])}
                   />
+                  {/* Games on the same screen: one Next instead of two steps. */}
+                  <div className="border-t border-line pt-6">
+                    <p className="mb-3 font-mono text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Your games · first pick is your Main</p>
+                    <Games
+                      all={init.games}
+                      mine={plats}
+                      picked={plays}
+                      main={main}
+                      onToggle={(id) => {
+                        const nextPlays = toggle(plays, id);
+                        setPlays(nextPlays);
+                        if (!nextPlays.includes(main ?? -1)) setMain(nextPlays[0] ?? null);
+                        else if (main == null) setMain(id);
+                      }}
+                      onMain={setMain}
+                    />
+                  </div>
                 </div>
               )}
               {step === "games" && (
@@ -221,7 +326,7 @@ export function SetupFlow({ init }: { init: SetupInit }) {
               )}
               {step === "rank" && (
                 <Rank
-                  linked={init.steamLinked}
+                  linked={steamLinked}
                   rank={rank}
                   setRank={setRank}
                   games={plays.length ? plays.map((id) => ({ id, name: gameName.get(id) ?? "Game" })) : init.games.slice(0, 12)}
@@ -257,16 +362,27 @@ export function SetupFlow({ init }: { init: SetupInit }) {
               )}
               {step === "platforms" && (
                 <button type="button" disabled={pending || plats.length === 0} onClick={() =>
-                    save(async () => {
-                      const r = await saveHabits(weekly, years, genres);
-                      return r.ok ? savePlatforms(plats) : r;
+                    start(async () => {
+                      setError(null);
+                      const h = await saveHabits(weekly, years, genres);
+                      const p = h.ok ? await savePlatforms(plats) : h;
+                      const g = p.ok && plays.length ? await saveGames(plays, main) : p;
+                      if (!g.ok) return setError(g.error ?? "Something went wrong. Try again.");
+                      // No games picked yet: the Games step still comes next; otherwise it's done already.
+                      if (!plays.length) advance();
+                      else afterGames();
                     })
                   } className="btn-primary ms-auto min-w-40 disabled:opacity-40">
                   {pending ? "Saving…" : "Next"}
                 </button>
               )}
               {step === "games" && (
-                <button type="button" disabled={pending || plays.length === 0} onClick={() => save(() => saveGames(plays, main))} className="btn-primary ms-auto min-w-40 disabled:opacity-40">
+                <button type="button" disabled={pending || plays.length === 0} onClick={() => start(async () => {
+                    setError(null);
+                    const r = await saveGames(plays, main);
+                    if (!r.ok) setError(r.error ?? "Something went wrong. Try again.");
+                    else afterGames();
+                  })} className="btn-primary ms-auto min-w-40 disabled:opacity-40">
                   {pending ? "Saving…" : "Next"}
                 </button>
               )}
@@ -638,6 +754,66 @@ function AvatarStep({
 }
 
 // --- 3. YOUR SETUP ---------------------------------------------------------------
+
+/**
+ * Steam first: the fastest setup. One link fills PC, your games (most played first) and your
+ * measured score, so "Your games" is pre-picked and "Get ranked" is skipped.
+ */
+function SteamFirst({ onLinked }: { onLinked: (gameIds: number[], rank: Awaited<ReturnType<typeof getMyRank>>) => void }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const link = () =>
+    start(async () => {
+      setErr(null);
+      try {
+        const res = await fetch("/api/steam/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ steam: value }) });
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (!res.ok) return setErr(`${data.error ?? "Steam did not answer."} Pick by hand below, or link later in Settings.`);
+        const [ids, r] = await Promise.all([getSteamLibrary(), getMyRank()]);
+        setDone(ids.length ? `Linked. ${ids.length} of your Steam games are picked below${r ? ", and you're ranked" : ""}.` : "Linked. None of your Steam games are on GG yet: pick by hand below.");
+        onLinked(ids, r);
+      } catch {
+        setErr("No connection. Try again.");
+      }
+    });
+  if (done) return <p role="status" className="rounded-2xl bg-cyan/10 px-4 py-3 text-sm text-cyan ring-1 ring-cyan/30">{done}</p>;
+  return (
+    <section className="glass space-y-3 rounded-[22px] p-5 ring-1 ring-cyan/30" aria-labelledby="steam-first-h">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="steam-first-h" className="font-display text-xl font-black uppercase" style={{ fontStretch: "80%" }}>
+            Fastest: link Steam
+          </h2>
+          <p className="text-sm text-muted">We fill your games and your score. Skips two steps.</p>
+        </div>
+        {!open && (
+          <button type="button" onClick={() => setOpen(true)} className="btn-primary min-h-10 px-5 text-xs">
+            Link Steam
+          </button>
+        )}
+      </div>
+      {open && (
+        <form
+          className="flex flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (value.trim()) link();
+          }}
+        >
+          <label className="sr-only" htmlFor="steam-first">Steam ID64 or profile link</label>
+          <input id="steam-first" value={value} onChange={(e) => setValue(e.target.value)} autoFocus autoComplete="off" placeholder="steamcommunity.com/id/yourname" className="field-line flex-1" />
+          <button type="submit" disabled={pending || !value.trim()} className="btn-primary disabled:opacity-40">
+            {pending ? "Reading Steam…" : "Fill it in"}
+          </button>
+        </form>
+      )}
+      {err && <p role="alert" className="text-sm text-pink">{err}</p>}
+    </section>
+  );
+}
 
 function Platforms({ all, picked, onToggle }: { all: Platform[]; picked: string[]; onToggle: (id: string) => void }) {
   return (

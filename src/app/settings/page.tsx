@@ -11,6 +11,7 @@ import { ProRequest, type ProRequestInfo } from "./ProRequest";
 import { SteamLink } from "./SteamLink";
 import { AccountSettings } from "./AccountSettings";
 import { PROFILE_LITE } from "@/lib/data";
+import { SettingsSearch } from "@/components/ux/SettingsSearch";
 
 export const metadata: Metadata = { title: "Edit card" };
 
@@ -55,6 +56,8 @@ export default async function SettingsPage() {
       <PageTitle eyebrow="Settings · your player card" accent="card.">
         Edit
       </PageTitle>
+      <SettingsSearch />
+      <div data-settings-root>
       <ProfileForm
         profile={profile.data}
         platforms={(platforms.data ?? []) as Platform[]}
@@ -71,7 +74,7 @@ export default async function SettingsPage() {
         <ProRequest isPro={profile.data.is_verified} last={(proReq ?? null) as ProRequestInfo} />
       </ProfileForm>
       <AccountSettings email={authUser.user?.email ?? ""} username={profile.data.username} blocked={(blockedProfiles ?? []) as ProfileLite[]} />
-      <section aria-labelledby="logout-h" className="glass mt-8 flex flex-wrap items-center justify-between gap-4 rounded-[24px] p-5">
+      <section aria-labelledby="logout-h" data-keywords="sign out exit" className="glass mt-8 flex flex-wrap items-center justify-between gap-4 rounded-[24px] p-5">
         <div>
           <h2 id="logout-h" className="font-display text-xl font-black uppercase" style={{ fontStretch: "80%" }}>
             Log out
@@ -82,6 +85,7 @@ export default async function SettingsPage() {
           <button className="btn-ghost min-h-11 px-6">Log out</button>
         </form>
       </section>
+      </div>
     </div>
   );
 }
