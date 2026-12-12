@@ -224,9 +224,11 @@ async function Ranks({ me, gameRank }: { me: string | null; gameRank: number | n
         <Empty icon="match" line="No ranks yet." sub="Scores land when players link Steam. Be first on the board." action={me ? { href: RANK_HREF, label: "Get ranked" } : undefined} />
       </>
     );
-  const { data } = await supabase.from("profiles").select(PROFILE_LITE).in("id", ranked.slice(0, 100).map(([id]) => id).concat(me ?? []));
-  const pmap = new Map(((data ?? []) as ProfileLite[]).map((p) => [p.id, p]));
   const myIdx = me ? ranked.findIndex(([id]) => id === me) : -1;
+  // Past the top 100: show the five players above and below you, so "Jump to me" has a row to land on.
+  const near = myIdx >= 100 ? ranked.slice(Math.max(100, myIdx - 5), myIdx + 6).map(([id, s], k) => ({ id, s, i: Math.max(100, myIdx - 5) + k })) : [];
+  const { data } = await supabase.from("profiles").select(PROFILE_LITE).in("id", ranked.slice(0, 100).map(([id]) => id).concat(near.map((n) => n.id), me ?? []));
+  const pmap = new Map(((data ?? []) as ProfileLite[]).map((p) => [p.id, p]));
   const myRow = myIdx >= 0 ? ranked[myIdx] : null;
 
   const podium = [1, 0, 2].map((i) => ranked[i]).filter(Boolean);
@@ -300,6 +302,38 @@ async function Ranks({ me, gameRank }: { me: string | null; gameRank: number | n
           );
         })}
       </ol>
+
+      {near.length > 0 && (
+        <>
+          <p className="eyebrow mt-8 mb-2 flex items-center gap-3">
+            <span className="h-px flex-1 bg-line" />
+            Near you
+            <span className="h-px flex-1 bg-line" />
+          </p>
+          <ol className="space-y-2">
+            {near.map(({ id, s, i }) => {
+              const p = pmap.get(id);
+              if (!p) return null;
+              const isMe = id === me;
+              return (
+                <li key={id} id={isMe ? "rank-me" : undefined}>
+                  <Link
+                    href={`/u/${p.username}`}
+                    data-spot
+                    className={`glass flex items-center gap-4 rounded-[20px] py-3 pr-5 pl-4 ${isMe ? "shadow-[0_0_0_1.5px_var(--color-cyan),0_0_30px_rgb(25_230_255/.25)]" : ""}`}
+                  >
+                    <span className="num w-10 text-right text-lg text-muted">{i + 1}</span>
+                    <Avatar profile={p} size="sm" />
+                    <span className="min-w-0 flex-1 truncate font-bold" dir="auto">{p.display_name}</span>
+                    {isMe && <span className="rounded-full bg-cyan px-2 py-0.5 font-mono text-[9px] font-bold tracking-widest text-void">YOU</span>}
+                    <span className="num text-lg text-cyan">{Math.round(s.score)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
 
       {me && !myRow && (
         <div className="sticky z-10 mt-4" style={{ bottom: "calc(env(safe-area-inset-bottom) + 96px)" }}>

@@ -24,6 +24,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { DropTip, PlayerTypeTip, ProTip, SocialTip } from "@/components/Tips";
 import { RankCta, Unranked } from "@/components/Unranked";
 import { NextGamePick } from "@/components/NextGamePick";
+import { ProfileShare } from "@/components/ux/ProfileShare";
+import { SyncChip } from "@/components/ux/SyncChip";
 import { SkillBreakdown } from "@/components/SkillBreakdown";
 import { getNextPicks, getOverallDetail, getPlayerGameScores } from "@/lib/skill";
 import { COUNTER_FLOOR, getDropProgress, getPublicStats, getScores, hydratePosts, scoreOrProvisional } from "@/lib/data";
@@ -126,7 +128,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const ggSeries = perDay((likeRows ?? []).map((l) => l.created_at));
 
   const action = isMe ? (
-    <div className="flex gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+    <div className="flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
       <Link href="/settings" className="press inline-flex h-11 items-center justify-center rounded-full bg-frost/10 px-6 font-display text-sm font-black tracking-[0.1em] uppercase ring-1 ring-frost/20 backdrop-blur-md hover:bg-frost/15">
         Edit card
       </Link>
@@ -135,6 +137,20 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
         <span aria-hidden className="size-2 rounded-full bg-pink" />
         {onAir ? "On air" : "Go on air"}
       </Link>
+      <ProfileShare
+        path={`/u/${profile.username}`}
+        draft={{
+          display: profile.display_name,
+          token: profile.username,
+          tokenOk: true,
+          typing: false,
+          avatar: profile.avatar_url,
+          seed: profile.id,
+          main: mainName,
+          rank: score ? { kind: "score", score: score.score, percentile: score.percentile, type: score.player_type, provisional: Boolean(score.provisional) } : { kind: "sealed" },
+          frame: loadout.frame,
+        }}
+      />
     </div>
   ) : me && iBlocked ? (
     <div className="flex flex-wrap items-center gap-3">
@@ -347,6 +363,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
                   <RankCta steamLinked={steamLinked} />
                 </div>
               )}
+              {isMe && steamLinked && <SyncChip syncedAt={(profile as { steam_synced_at?: string | null }).steam_synced_at ?? null} />}
               {score?.provisional && isMe && !steamLinked && (
                 <Link href="/settings#steam-h" className="text-xs font-bold text-cyan underline-offset-4 hover:underline">
                   Link Steam for a measured score

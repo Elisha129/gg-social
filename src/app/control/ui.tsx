@@ -105,7 +105,7 @@ export function PlayerActions({ p, tab, flag, q, defaultReason = "" }: { p: Play
           <form action={setStatus} className="grid gap-2">
             <Hidden v={{ ...base, status: "suspended" }} />
             <p className="font-mono text-[10px] tracking-[0.15em] text-muted uppercase">{s === "suspended" ? "Change suspension" : "Suspend"}</p>
-            <input name="reason" required minLength={3} maxLength={300} defaultValue={defaultReason} placeholder="Reason (the player sees this)" aria-label="Suspension reason" className={FIELD} />
+            <input name="reason" required minLength={3} maxLength={300} defaultValue={defaultReason} placeholder="Reason (the player sees this)" aria-label="Suspension reason" data-key="s" className={FIELD} />
             <div className="flex gap-2">
               <select name="days" defaultValue="7" aria-label="Suspension length" className={`${FIELD} flex-1`}>
                 {SUSPEND_DAYS.map((d) => <option key={d} value={d}>{d} {d === 1 ? "day" : "days"}</option>)}

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CosmeticSwatch, RarityTag } from "@/components/Cosmetics";
-import { PlayerCard } from "@/components/PlayerCard";
 import { EmptyState } from "@/components/EmptyState";
 import { PageTitle } from "@/components/PageTitle";
 import { DropTip } from "@/components/Tips";
@@ -21,6 +20,7 @@ import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
 import { DropReveal } from "./DropReveal";
 import { EquipButton } from "./LockerButtons";
+import { TryOnButton, TryOnCard, TryOnProvider } from "./TryOn";
 
 export const metadata: Metadata = { title: "Locker" };
 
@@ -74,6 +74,7 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
         </p>
       </section>
 
+      <TryOnProvider>
       <div className="mt-5 grid gap-10 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-10">
           {/* Progress to the next drop */}
@@ -198,6 +199,7 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
                             </span>
                             <p className="mt-1 truncate font-bold">{c.name}</p>
                           </div>
+                          {!on && <TryOnButton item={c} locked={!has} />}
                           {has ? (
                             <EquipButton id={c.id} slot={c.slot} equipped={on} name={c.name} />
                           ) : (
@@ -221,7 +223,7 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
         <aside className="lg:pt-0">
           <div className="sticky top-24">
             <p className="eyebrow mb-4">Your loadout</p>
-            <PlayerCard
+            <TryOnCard
               profile={profile}
               score={score?.score ?? null}
               percentile={score?.percentile ?? null}
@@ -247,6 +249,7 @@ export default async function LockerPage({ searchParams }: PageProps<"/locker">)
           </div>
         </aside>
       </div>
+      </TryOnProvider>
     </div>
   );
 }
