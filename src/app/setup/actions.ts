@@ -196,6 +196,21 @@ export async function getMyRank(): Promise<RankInfo> {
   return null;
 }
 
+/** Steam first: the games a fresh Steam link found that are on GG, most played first. Fills "Your games". */
+export async function getSteamLibrary(): Promise<number[]> {
+  const uid = await me();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("player_games")
+    .select("game_id, playtime_minutes")
+    .eq("profile_id", uid)
+    .eq("source", "steam")
+    .gt("playtime_minutes", 30)
+    .order("playtime_minutes", { ascending: false })
+    .limit(12);
+  return (data ?? []).map((r) => Number(r.game_id));
+}
+
 /** Steam games found after a link, for the "Found 214 h in Apex Legends" lines. */
 export async function getSteamFinds(): Promise<{ name: string; hours: number }[]> {
   const uid = await me();

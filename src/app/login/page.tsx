@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AuthShell } from "@/components/AuthShell";
 import { safeNextPath } from "@/lib/safe-next";
+import { OAuthButtons } from "@/components/ux/OAuthButtons";
 import { getUserId } from "@/lib/supabase/server";
 import { LoginForm } from "./LoginForm";
 
@@ -20,6 +21,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           Email confirmed. Log in to finish.
         </p>
       )}
+      <div className="mb-6">
+        <OAuthButtons next={next} />
+      </div>
       <LoginForm next={next} />
     </AuthShell>
   );
