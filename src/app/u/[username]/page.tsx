@@ -134,7 +134,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps<"/
   const ggSeries = perDay((likeRows ?? []).map((l) => l.created_at));
 
   const action = isMe ? (
-    <div className="flex flex-wrap gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+    <div className="grid grid-cols-2 gap-2 whitespace-nowrap sm:flex sm:flex-wrap">
       <Link href="/settings" className="press inline-flex h-11 items-center justify-center rounded-full bg-frost/10 px-6 font-display text-sm font-black tracking-[0.1em] uppercase ring-1 ring-frost/20 backdrop-blur-md hover:bg-frost/15">
         Edit card
       </Link>

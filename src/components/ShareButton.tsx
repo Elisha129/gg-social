@@ -40,7 +40,7 @@ export function ShareButton({ postId, title, variant = "row" }: { postId: number
   return (
     <button type="button" onClick={share} aria-label="Share" className="press inline-flex h-9 items-center gap-2 rounded-full px-3 text-[13px] text-muted hover:bg-raised hover:text-frost">
       {icon}
-      <span className="font-display font-extrabold tracking-wide uppercase">Share</span>
+      <span className="font-display font-extrabold tracking-wide uppercase max-sm:sr-only">Share</span>
     </button>
   );
 }

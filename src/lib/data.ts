@@ -89,7 +89,7 @@ export async function getPings(supabase: SupabaseClient, me: string, limit = 40)
   const bodies = new Map((mine ?? []).map((p) => [p.id, p.body as string]));
   const { data: meRow } = await supabase.from("profiles").select("username").eq("id", me).maybeSingle();
   const handle = (meRow?.username as string | undefined) ?? "";
-  const [likes, replies, follows, allies, mentions] = await Promise.all([
+  const [likes, replies, follows, allies, mentions, postMentions] = await Promise.all([
     ids.length
       ? supabase.from("post_likes").select("post_id, profile_id, created_at").in("post_id", ids).neq("profile_id", me).order("created_at", { ascending: false }).limit(limit)
       : Promise.resolve({ data: [] as { post_id: number; profile_id: string; created_at: string }[] }),
@@ -102,6 +102,9 @@ export async function getPings(supabase: SupabaseClient, me: string, limit = 40)
     handle
       ? supabase.from("comments").select("post_id, author_id, body, created_at").ilike("body", `%@${handle}%`).neq("author_id", me).order("created_at", { ascending: false }).limit(limit)
       : Promise.resolve({ data: [] as { post_id: number; author_id: string; body: string; created_at: string }[] }),
+    handle
+      ? supabase.from("posts").select("id, author_id, body, created_at").ilike("body", `%@${handle}%`).neq("author_id", me).order("created_at", { ascending: false }).limit(limit)
+      : Promise.resolve({ data: [] as { id: number; author_id: string; body: string; created_at: string }[] }),
   ]);
   const mentionRe = new RegExp(`@${handle}(?![a-z0-9_])`, "i");
   const raw: (Omit<Ping, "who"> & { whoId: string })[] = [
@@ -110,6 +113,9 @@ export async function getPings(supabase: SupabaseClient, me: string, limit = 40)
     ...(mentions.data ?? [])
       .filter((c) => !bodies.has(c.post_id) && mentionRe.test(c.body))
       .map((c) => ({ kind: "mention" as const, at: c.created_at, whoId: c.author_id, postId: c.post_id, text: c.body })),
+    ...(postMentions.data ?? [])
+      .filter((c) => mentionRe.test(c.body))
+      .map((c) => ({ kind: "mention" as const, at: c.created_at, whoId: c.author_id, postId: c.id, text: c.body })),
     ...(follows.data ?? []).map((f) => ({ kind: "follow" as const, at: f.created_at, whoId: f.follower_id })),
     ...(allies.data ?? []).map((a) => ({ kind: "ally" as const, at: a.accepted_at as string, whoId: a.addressee_id as string })),
   ]

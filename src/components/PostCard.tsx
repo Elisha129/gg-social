@@ -100,7 +100,7 @@ export function PostCard({
             </Link>
           )}
 
-          <footer className="mt-3 -ml-1 flex items-center gap-1">
+          <footer className="mt-3 -ml-1 flex flex-wrap items-center gap-x-1">
             <LikeButton postId={post.id} liked={post.liked_by_me} count={post.like_count} />
             {linkToPost && myId ? (
               <InlineReplyButton postId={post.id} count={post.comment_count} />
