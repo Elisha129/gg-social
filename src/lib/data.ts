@@ -49,13 +49,33 @@ export async function hydratePosts(
   }));
 }
 
+/**
+ * "Less of this": drop posts I hid and posts tagged with games I muted. My own posts always stay.
+ * Missing tables (migration 0018 not run yet) just mean no filter.
+ */
+export async function filterFeed<T extends { id: number; game_id: number | null; author_id: string }>(
+  supabase: SupabaseClient,
+  rows: T[],
+  me: string | null,
+): Promise<T[]> {
+  if (!me || rows.length === 0) return rows;
+  const [h, m] = await Promise.all([
+    supabase.from("feed_hidden_posts").select("post_id").eq("profile_id", me).in("post_id", rows.map((r) => r.id)),
+    supabase.from("feed_muted_games").select("game_id").eq("profile_id", me),
+  ]);
+  const hidden = new Set((h.data ?? []).map((r) => r.post_id as number));
+  const muted = new Set((m.data ?? []).map((r) => r.game_id as number));
+  if (!hidden.size && !muted.size) return rows;
+  return rows.filter((r) => r.author_id === me || (!hidden.has(r.id) && !(r.game_id != null && muted.has(r.game_id))));
+}
+
 /** Removes characters that break PostgREST filters. */
 export function cleanSearch(q: string) {
   return q.replace(/[,()%*\\"'.:]/g, " ").trim().slice(0, 40);
 }
 
 export type Ping = {
-  kind: "gg" | "reply" | "follow" | "ally";
+  kind: "gg" | "reply" | "mention" | "follow" | "ally";
   at: string;
   who: ProfileLite | null;
   postId?: number;
@@ -67,7 +87,9 @@ export async function getPings(supabase: SupabaseClient, me: string, limit = 40)
   const { data: mine } = await supabase.from("posts").select("id, body").eq("author_id", me).limit(200);
   const ids = (mine ?? []).map((p) => p.id);
   const bodies = new Map((mine ?? []).map((p) => [p.id, p.body as string]));
-  const [likes, replies, follows, allies] = await Promise.all([
+  const { data: meRow } = await supabase.from("profiles").select("username").eq("id", me).maybeSingle();
+  const handle = (meRow?.username as string | undefined) ?? "";
+  const [likes, replies, follows, allies, mentions] = await Promise.all([
     ids.length
       ? supabase.from("post_likes").select("post_id, profile_id, created_at").in("post_id", ids).neq("profile_id", me).order("created_at", { ascending: false }).limit(limit)
       : Promise.resolve({ data: [] as { post_id: number; profile_id: string; created_at: string }[] }),
@@ -76,10 +98,18 @@ export async function getPings(supabase: SupabaseClient, me: string, limit = 40)
       : Promise.resolve({ data: [] as { post_id: number; author_id: string; body: string; created_at: string }[] }),
     supabase.from("follows").select("follower_id, created_at").eq("following_id", me).order("created_at", { ascending: false }).limit(limit),
     supabase.from("allies").select("addressee_id, accepted_at").eq("requester_id", me).eq("status", "accepted").order("accepted_at", { ascending: false }).limit(limit),
+    // @mentions in replies on other people's posts (replies on my own posts already ping as "reply").
+    handle
+      ? supabase.from("comments").select("post_id, author_id, body, created_at").ilike("body", `%@${handle}%`).neq("author_id", me).order("created_at", { ascending: false }).limit(limit)
+      : Promise.resolve({ data: [] as { post_id: number; author_id: string; body: string; created_at: string }[] }),
   ]);
+  const mentionRe = new RegExp(`@${handle}(?![a-z0-9_])`, "i");
   const raw: (Omit<Ping, "who"> & { whoId: string })[] = [
     ...(likes.data ?? []).map((l) => ({ kind: "gg" as const, at: l.created_at, whoId: l.profile_id, postId: l.post_id, text: bodies.get(l.post_id) })),
     ...(replies.data ?? []).map((c) => ({ kind: "reply" as const, at: c.created_at, whoId: c.author_id, postId: c.post_id, text: c.body })),
+    ...(mentions.data ?? [])
+      .filter((c) => !bodies.has(c.post_id) && mentionRe.test(c.body))
+      .map((c) => ({ kind: "mention" as const, at: c.created_at, whoId: c.author_id, postId: c.post_id, text: c.body })),
     ...(follows.data ?? []).map((f) => ({ kind: "follow" as const, at: f.created_at, whoId: f.follower_id })),
     ...(allies.data ?? []).map((a) => ({ kind: "ally" as const, at: a.accepted_at as string, whoId: a.addressee_id as string })),
   ]

@@ -14,6 +14,8 @@ import { ShareButton } from "./ShareButton";
 import { PostOwnerActions } from "./PostOwnerActions";
 import { VerifiedBadge } from "./VerifiedBadge";
 import { ClampText } from "./ux/ClampText";
+import { LessOfThis } from "./ux/LessOfThis";
+import { InlineReplyButton, InlineReplyPanel } from "./ux/InlineReply";
 
 /** Feed card: glass with a pointer spotlight; the tagged game lends its colour and cover art. */
 export function PostCard({
@@ -34,7 +36,7 @@ export function PostCard({
   const href = a ? `/u/${a.username}` : "#";
   const hue = post.game ? hueOf(post.game.name) : 276;
   return (
-    <article data-spot className="glass reveal overflow-hidden rounded-[22px]" style={{ ["--i" as string]: index }}>
+    <article data-spot data-game-id={post.game?.id} className="glass reveal overflow-hidden rounded-[22px]" style={{ ["--i" as string]: index }}>
       {/* game colour wash along the top edge */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-24 opacity-60" style={{ background: `radial-gradient(60% 100% at 15% 0%, hsl(${hue} 90% 60% / .22), transparent 70%)` }} />
       {/* Double-tap anywhere on the card (not on a control) = gg. */}
@@ -100,7 +102,9 @@ export function PostCard({
 
           <footer className="mt-3 -ml-1 flex items-center gap-1">
             <LikeButton postId={post.id} liked={post.liked_by_me} count={post.like_count} />
-            {linkToPost ? (
+            {linkToPost && myId ? (
+              <InlineReplyButton postId={post.id} count={post.comment_count} />
+            ) : linkToPost ? (
               <Link href={`/post/${post.id}`} className="press inline-flex h-9 items-center gap-2 rounded-full px-3 text-[13px] text-muted hover:bg-raised hover:text-frost">
                 <span className="font-display font-extrabold tracking-wide uppercase">Reply</span>
                 <span className="num">{compact(post.comment_count)}</span>
@@ -116,11 +120,13 @@ export function PostCard({
               <PostOwnerActions postId={post.id} body={post.body} editable={post.kind === "post"} />
             )}
             {myId && myId !== post.author_id && (
-              <span className="ms-auto">
+              <span className="ms-auto flex items-center">
+                {linkToPost && <LessOfThis postId={post.id} game={post.game} />}
                 <ReportButton type={post.kind} id={post.id} />
               </span>
             )}
           </footer>
+          {linkToPost && myId && <InlineReplyPanel postId={post.id} count={post.comment_count} />}
         </div>
       </GgPost>
     </article>

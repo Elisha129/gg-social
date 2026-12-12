@@ -1,6 +1,7 @@
 "use client";
 
 import { FormError } from "@/components/ux/FormError";
+import { MentionMenu } from "./ux/MentionMenu";
 import { useActionState, useEffect, useOptimistic, useRef, useState } from "react";
 import { createPost, type FormState } from "@/app/actions";
 import type { Game, ProfileLite } from "@/lib/types";
@@ -58,7 +59,7 @@ export function PostComposer({
     <>
       <form ref={formRef} action={action} data-spot className="glass flex gap-3.5 rounded-[22px] p-4 sm:p-5" id="compose">
         <Avatar profile={me} />
-        <div className="min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1">
           <label htmlFor="body" className="sr-only">
             New post
           </label>
@@ -75,6 +76,7 @@ export function PostComposer({
             placeholder="What did you play today?"
             className="w-full resize-none bg-transparent pt-2.5 text-lg text-frost placeholder:text-muted/70 focus:outline-none"
           />
+          <MentionMenu field={areaRef} />
           {open && (
             <div className="rise mt-2 flex flex-wrap items-center gap-3 border-t border-frost/10 pt-3">
               <label className="sr-only" htmlFor="game_id">

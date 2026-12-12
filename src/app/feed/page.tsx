@@ -4,7 +4,7 @@ import { FinishCard } from "@/components/FinishCard";
 import { PostCard } from "@/components/PostCard";
 import { Suspense, ViewTransition } from "react";
 import { PostComposer } from "@/components/PostComposer";
-import { hydratePosts, PROFILE_LITE, STATUS_REASON, statusReason } from "@/lib/data";
+import { filterFeed, hydratePosts, PROFILE_LITE, STATUS_REASON, statusReason } from "@/lib/data";
 import { onAirCutoff } from "@/lib/onair";
 import { Avatar } from "@/components/Avatar";
 import { EmptyState } from "@/components/EmptyState";
@@ -42,7 +42,7 @@ export default async function FeedPage({ searchParams }: PageProps<"/feed">) {
   ]);
   const live = (onAir ?? []) as (ProfileLite & { on_air_title: string | null })[];
   const blocked = mine && mine.status !== "active";
-  const posts = await hydratePosts(supabase, (rows ?? []) as FeedPost[], me);
+  const posts = await hydratePosts(supabase, await filterFeed(supabase, (rows ?? []) as FeedPost[], me), me);
   const first = (mine?.display_name ?? "player").split(" ")[0];
   // The first card per author carries the avatar view transition name (names must be unique).
   const seenAuthors = new Set<string>();

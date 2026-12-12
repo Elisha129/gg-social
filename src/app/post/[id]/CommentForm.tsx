@@ -6,13 +6,14 @@ import { addComment, type FormState } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { tap } from "@/lib/haptics";
 import { clearDraft, useDraftField, writeDraft } from "@/lib/drafts";
+import { MentionMenu } from "@/components/ux/MentionMenu";
 
 /**
  * Reply box. Optimistic: your comment shows at once at the end of the thread (marked as
  * sending) and the server list takes over when it lands. On error it disappears and the
  * text stays in the box.
  */
-export function CommentForm({ postId }: { postId: number }) {
+export function CommentForm({ postId, autoFocus = false, onSent }: { postId: number; autoFocus?: boolean; onSent?: () => void }) {
   const ref = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const draftKey = `reply:${postId}`;
@@ -27,6 +28,7 @@ export function CommentForm({ postId }: { postId: number }) {
       ref.current?.reset();
     }
     const res = await addComment(postId, prev, data);
+    if (res.ok) onSent?.();
     if (!res.ok && ref.current) {
       const field = ref.current.elements.namedItem("body") as HTMLInputElement | null;
       if (field && !field.value) field.value = body;
@@ -53,7 +55,10 @@ export function CommentForm({ postId }: { postId: number }) {
         </div>
       ))}
       <form ref={ref} action={action} className="flex flex-wrap gap-2 pt-2">
-        <input ref={field} name="body" required maxLength={500} dir="auto" placeholder="Write a reply" aria-label="Reply" className="field-line min-w-0 flex-1 text-base" />
+        <span className="relative min-w-0 flex-1">
+          <input ref={field} name="body" required maxLength={500} dir="auto" autoFocus={autoFocus} autoComplete="off" placeholder="Write a reply · @ to mention" aria-label="Reply" className="field-line w-full text-base" />
+          <MentionMenu field={field} />
+        </span>
         <SubmitButton pendingText="...">Reply</SubmitButton>
         <FormError error={state.error} fix={state.fix} />
       </form>

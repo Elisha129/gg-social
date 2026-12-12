@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { deleteStory, markStorySeen } from "@/app/create/actions";
 import { Avatar } from "@/components/Avatar";
 import { ReportButton } from "@/components/ReportButton";
+import { StoryReply } from "./StoryReply";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { ago, compact } from "@/lib/format";
 import { STORY_IMAGE_MS } from "@/lib/media";
@@ -38,6 +39,7 @@ export function StoryViewer({
   const [muted, setMuted] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [replying, setReplying] = useState(false);
   const [deleting, startDelete] = useTransition();
   const videoRef = useRef<HTMLVideoElement>(null);
   const holdTimer = useRef<number | null>(null);
@@ -47,7 +49,7 @@ export function StoryViewer({
 
   const at = Math.min(idx, stories.length - 1);
   const story = stories[at];
-  const paused = held || confirming || reporting;
+  const paused = held || confirming || reporting || replying;
 
   const close = useCallback(() => router.push("/feed"), [router]);
 
@@ -107,6 +109,10 @@ export function StoryViewer({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (reporting) return; // the report dialog handles its own keys
+      if (replying) {
+        if (e.key === "Escape") (document.activeElement as HTMLElement | null)?.blur();
+        return; // typing a reply
+      }
       if (e.key === "Escape") close();
       else if (e.key === "ArrowRight") go(1);
       else if (e.key === "ArrowLeft") go(-1);
@@ -122,7 +128,7 @@ export function StoryViewer({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
     };
-  }, [go, close, reporting]);
+  }, [go, close, reporting, replying]);
 
   // Preload the next image.
   useEffect(() => {
@@ -267,11 +273,18 @@ export function StoryViewer({
         {story.body && (
           <p
             className="pointer-events-none absolute inset-x-4 z-10 text-center text-[17px] leading-snug text-frost [text-shadow:0_1px_4px_rgb(8_7_15/.95)]"
-            style={{ bottom: `calc(env(safe-area-inset-bottom) + ${isMine ? 76 : 28}px)` }}
+            style={{ bottom: `calc(env(safe-area-inset-bottom) + ${76}px)` }}
             dir="auto"
           >
             {story.body}
           </p>
+        )}
+
+        {/* reply bar (other players' stories) */}
+        {!isMine && (
+          <div className="absolute inset-x-3 z-10" style={{ bottom: "calc(env(safe-area-inset-bottom) + 14px)" }}>
+            <StoryReply storyId={story.id} to={author.display_name.split(" ")[0]} onFocusChange={setReplying} />
+          </div>
         )}
 
         {/* owner bar */}

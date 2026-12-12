@@ -17,7 +17,7 @@ import { PingReply } from "./PingReply";
 
 export const metadata: Metadata = { title: "Pings" };
 
-const VERB: Record<Ping["kind"], string> = { gg: "gave you gg", reply: "replied", follow: "scouted you", ally: "is now your ally" };
+const VERB: Record<Ping["kind"], string> = { gg: "gave you gg", reply: "replied", mention: "mentioned you", follow: "scouted you", ally: "is now your ally" };
 
 type Row = Ping & { others: Ping["who"][] };
 
@@ -54,7 +54,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 const inTab = (tab: Tab) => (p: Ping) =>
-  tab === "all" || (tab === "replies" && p.kind === "reply") || (tab === "gg" && p.kind === "gg") || (tab === "social" && (p.kind === "follow" || p.kind === "ally"));
+  tab === "all" || (tab === "replies" && (p.kind === "reply" || p.kind === "mention")) || (tab === "gg" && p.kind === "gg") || (tab === "social" && (p.kind === "follow" || p.kind === "ally"));
 
 /** Pings: calm, dense rows. Drop progress pinned on top; today vs earlier. */
 export default async function PingsPage({ searchParams }: PageProps<"/pings">) {
@@ -215,7 +215,7 @@ export default async function PingsPage({ searchParams }: PageProps<"/pings">) {
                       )}
                       {p.text && (
                         <span className="mt-0.5 block truncate text-sm text-muted" dir="auto">
-                          {p.kind === "reply" ? p.text : `“${p.text}”`}
+                          {p.kind === "reply" || p.kind === "mention" ? p.text : `“${p.text}”`}
                         </span>
                       )}
                     </span>
@@ -233,7 +233,7 @@ export default async function PingsPage({ searchParams }: PageProps<"/pings">) {
                       <FollowButton targetId={p.who!.id} following={false} followsMe size="sm" />
                     </span>
                   )}
-                  {p.kind === "reply" && p.postId != null && p.others.length === 0 && <PingReply postId={p.postId} to={p.who?.display_name ?? "player"} />}
+                  {(p.kind === "reply" || p.kind === "mention") && p.postId != null && p.others.length === 0 && <PingReply postId={p.postId} to={p.who?.display_name ?? "player"} />}
                 </li>
                 );
               })}

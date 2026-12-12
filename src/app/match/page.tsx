@@ -13,6 +13,7 @@ import { getProvisional, getScores, PROFILE_LITE } from "@/lib/data";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { getOfficialId } from "@/lib/official";
 import type { ProfileLite } from "@/lib/types";
+import { ReadyToggle } from "@/components/ux/ReadyToggle";
 
 export const metadata: Metadata = { title: "Match" };
 
@@ -49,6 +50,11 @@ export default async function MatchPage() {
     ids.length ? supabase.from("follows").select("follower_id").eq("following_id", me).in("follower_id", ids) : Promise.resolve({ data: [] }),
     ids.length ? supabase.from("allies").select("requester_id, addressee_id, status").or(`requester_id.eq.${me},addressee_id.eq.${me}`) : Promise.resolve({ data: [] }),
   ]);
+  // Ready now (0018): ready players first. Missing column = nobody is ready.
+  const { data: readyRows } = await supabase.from("profiles").select("id, ready_until").in("id", [me, ...ids]).gt("ready_until", new Date().toISOString());
+  const ready = new Set(((readyRows ?? []) as { id: string }[]).map((r) => r.id));
+  const myReady = ((readyRows ?? []) as { id: string; ready_until: string }[]).find((r) => r.id === me)?.ready_until ?? null;
+  const readyFirst = <T extends { profile_id: string }>(list: T[]) => [...list].sort((a, b) => Number(ready.has(b.profile_id)) - Number(ready.has(a.profile_id)));
   const pmap = new Map(((people.data ?? []) as ProfileLite[]).map((p) => [p.id, p]));
   const gname = new Map(((games.data ?? []) as { id: number; name: string }[]).map((g) => [g.id, g.name]));
   const platName = new Map(((platforms.data ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
@@ -76,6 +82,7 @@ export default async function MatchPage() {
         Rivals play your game at your level. Teammates share your platform and games, and are strong where you are not. Built from GG scores, games and
         platforms.
       </p>
+      <ReadyToggle until={myReady} />
       {!ranked && !provisional && rivals.length > 0 && <Unranked variant="strip" mine steamLinked={steamLinked} className="mt-5" />}
       {provisional && (
         <p className="glass mt-5 rounded-[22px] px-5 py-4 text-sm text-frost/85">
@@ -102,12 +109,13 @@ export default async function MatchPage() {
           ))
         }
       >
-        {rivals.map((r, i) => {
+        {readyFirst(rivals).map((r, i) => {
           const p = pmap.get(r.profile_id);
           if (!p) return null;
           const game = gname.get(r.game_id) ?? "your game";
+          const gap = r.score != null && r.my_score != null ? Math.round(Math.abs(r.score - r.my_score)) : null;
           return (
-            <Card key={p.id} p={p} i={i} actions={actions(p.id)}>
+            <Card key={p.id} p={p} i={i} actions={actions(p.id)} ready={ready.has(p.id)}>
               {r.score != null && r.my_score != null ? (
                 <>
                   <span className="text-frost">{game}</span> · <span className="num text-cyan">{Math.round(r.score)}</span> vs your{" "}
@@ -119,6 +127,10 @@ export default async function MatchPage() {
                 </>
               )}
               {r.shared_games > 1 && <> · {r.shared_games} shared games</>}
+              <Why>
+                {gap != null ? (gap <= 3 ? "Dead even in " + game : `${gap} points apart in ${game}`) : `You both play ${game}`}
+                {followsMe.has(p.id) ? ", and they scout you" : ""}.
+              </Why>
             </Card>
           );
         })}
@@ -133,11 +145,13 @@ export default async function MatchPage() {
           )
         }
       >
-        {mates.map((m, i) => {
+        {readyFirst(mates).map((m, i) => {
           const p = pmap.get(m.profile_id);
           if (!p) return null;
+          const plat = platName.get(m.platform_id) ?? m.platform_id;
+          const strong = m.covers_game != null ? gname.get(m.covers_game) : undefined;
           return (
-            <Card key={p.id} p={p} i={i} actions={actions(p.id)} badge={`${Math.round(m.fit)}% fit`}>
+            <Card key={p.id} p={p} i={i} actions={actions(p.id)} badge={`${Math.round(m.fit)}% fit`} ready={ready.has(p.id)}>
               <span className="text-frost">{platName.get(m.platform_id) ?? m.platform_id}</span> · {m.shared_games} shared game{m.shared_games === 1 ? "" : "s"}
               {m.covers_game != null && gname.get(m.covers_game) && (
                 <>
@@ -145,6 +159,11 @@ export default async function MatchPage() {
                   · strong in <span className="text-frost">{gname.get(m.covers_game)}</span>
                 </>
               )}
+              <Why>
+                Both on {plat}
+                {m.shared_games > 0 ? `, ${m.shared_games} game${m.shared_games === 1 ? "" : "s"} in common` : ""}
+                {strong ? `, and they cover ${strong} where you're weaker` : ""}.
+              </Why>
             </Card>
           );
         })}
@@ -169,7 +188,17 @@ function Section({ title, sub, empty, children }: { title: string; sub: string; 
   );
 }
 
-function Card({ p, i, badge, actions, children }: { p: ProfileLite; i: number; badge?: string; actions: React.ReactNode; children: React.ReactNode }) {
+/** "Why matched": one plain sentence, so a match never feels random. */
+function Why({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="mt-1.5 block text-xs text-frost/70">
+      <span className="font-mono text-[10px] tracking-[0.16em] text-cyan uppercase">Why · </span>
+      {children}
+    </span>
+  );
+}
+
+function Card({ p, i, badge, actions, ready = false, children }: { p: ProfileLite; i: number; badge?: string; actions: React.ReactNode; ready?: boolean; children: React.ReactNode }) {
   return (
     <li className="reveal" style={{ ["--i" as string]: i }}>
       <div data-spot className="glass flex h-full flex-col gap-4 rounded-[22px] p-4">
@@ -184,9 +213,15 @@ function Card({ p, i, badge, actions, children }: { p: ProfileLite; i: number; b
             </span>
             <span className="block truncate font-mono text-xs text-muted">@{p.username}</span>
           </span>
+          {ready && (
+            <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-cyan/10 px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider text-cyan uppercase ring-1 ring-cyan/40">
+              <span className="live-dot size-1.5 rounded-full bg-cyan" />
+              Ready
+            </span>
+          )}
           {badge && <span className="num shrink-0 text-sm text-cyan">{badge}</span>}
         </Link>
-        <p className="text-sm text-muted">{children}</p>
+        <div className="text-sm text-muted">{children}</div>
         <div className="mt-auto">{actions}</div>
       </div>
     </li>

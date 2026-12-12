@@ -365,8 +365,14 @@ async function replaceGames(
   values: FormDataEntryValue[],
 ) {
   const ids = [...new Set(values.map(Number).filter(Boolean))];
+  // Keep the player's Rotation order (0018 position) for games that stay on the shelf.
+  const { data: before } = table === "profile_games" ? await supabase.from(table).select("*").eq("profile_id", me) : { data: null };
+  const posOf = new Map(((before ?? []) as { game_id: number; position?: number }[]).map((r) => [r.game_id, r.position]));
   await supabase.from(table).delete().eq("profile_id", me);
-  if (ids.length) await supabase.from(table).insert(ids.map((game_id) => ({ profile_id: me, game_id })));
+  if (ids.length)
+    await supabase.from(table).insert(
+      ids.map((game_id) => (posOf.get(game_id) ? { profile_id: me, game_id, position: posOf.get(game_id) } : { profile_id: me, game_id })),
+    );
 }
 
 /** Live G TOKEN check on the sign-up form (no account yet). */
