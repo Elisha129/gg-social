@@ -5,11 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import {
   ACCEPTS,
-  EXT,
   IMAGE_TYPES,
   MAX_IMAGE_BYTES,
   MAX_VIDEO_BYTES,
-  MEDIA_BUCKET,
   VIDEO_TYPES,
   clipTooLong,
   clock,
@@ -18,8 +16,10 @@ import {
   type CreateKind,
   type MediaType,
 } from "@/lib/media";
-import { createClient } from "@/lib/supabase/client";
 import type { Game, ProfileLite } from "@/lib/types";
+import { clearDraft, readDraft, writeDraft } from "@/lib/drafts";
+import { busy as uploadBusy, startUpload } from "@/lib/uploader";
+import { FormError } from "@/components/ux/FormError";
 import { createContent } from "./actions";
 
 const GENERAL = "general";
@@ -59,7 +59,7 @@ function readDuration(url: string): Promise<number> {
 }
 
 /** Grabs one frame as a JPEG (max 720 px wide) for the thumbnail. */
-function grabFrame(url: string, at: number): Promise<Blob | null> {
+function grabFrame(url: string, at: number, maxW = 720): Promise<Blob | null> {
   return new Promise((resolve) => {
     const v = document.createElement("video");
     v.muted = true;
@@ -69,7 +69,7 @@ function grabFrame(url: string, at: number): Promise<Blob | null> {
       v.currentTime = Math.min(Math.max(0, at), Math.max(0, (v.duration || 1) - 0.05));
     };
     v.onseeked = () => {
-      const scale = Math.min(1, 720 / (v.videoWidth || 720));
+      const scale = Math.min(1, maxW / (v.videoWidth || maxW));
       const c = document.createElement("canvas");
       c.width = Math.round((v.videoWidth || 720) * scale);
       c.height = Math.round((v.videoHeight || 1280) * scale);
@@ -108,6 +108,51 @@ export function CreateForm({
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
+
+  // Auto draft: caption + game come back if the page was closed before posting.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    // After hydration (the server can't see this browser's drafts).
+    const id = requestAnimationFrame(() => {
+      const d = readDraft("create");
+      if (!d) return;
+      setBody(d.v);
+      if (d.meta?.gameId) setGameId(d.meta.gameId);
+      setRestored(true);
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
+  useEffect(() => {
+    writeDraft("create", body, { kind, gameId });
+  }, [body, gameId, kind]);
+
+  // Cover filmstrip: 6 frames to tap instead of hunting with a slider.
+  const [stripOf, setStripOf] = useState<{ key: string; frames: { t: number; url: string }[] }>({ key: "", frames: [] });
+  const strip = picked && stripOf.key === picked.url ? stripOf.frames : [];
+  useEffect(() => {
+    if (!picked || picked.type !== "video" || picked.duration == null) return;
+    let live = true;
+    const made: string[] = [];
+    (async () => {
+      const d = picked.duration!;
+      const out: { t: number; url: string }[] = [];
+      for (let i = 0; i < 6; i++) {
+        const t = Math.round(((d - 0.1) * (i + 0.5)) / 6 * 10) / 10;
+        const b = await grabFrame(picked.url, t, 160);
+        if (!live) return;
+        if (b) {
+          const u = URL.createObjectURL(b);
+          made.push(u);
+          out.push({ t, url: u });
+          setStripOf({ key: picked.url, frames: [...out] });
+        }
+      }
+    })();
+    return () => {
+      live = false;
+      made.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [picked]);
 
   // Free the preview URL when the file changes or the page closes.
   useEffect(() => () => {
@@ -182,55 +227,32 @@ export function CreateForm({
     if (needsMedia && !picked) return setError(kind === "gp" ? "Add a clip first." : "Add a photo or a video first.");
     if (needsGame && !gameId) return setError("Tag the game this GP is from, or pick General.");
 
-    const supabase = createClient();
-    const uploaded: string[] = [];
+    const gid = gameId && gameId !== GENERAL ? Number(gameId) : null;
+    // Media goes up in the background: the player keeps browsing, the dock shows progress.
+    if (picked) {
+      if (uploadBusy()) return setError("Another upload is still going. It will finish in a moment.");
+      setBusy("Preparing");
+      const coverBlob = picked.type === "video" ? await grabFrame(picked.url, cover) : null;
+      void startUpload({ kind, body: text, gameId: gid, file: picked.file, type: picked.type, duration: picked.duration, cover: coverBlob, userId });
+      clearDraft("create");
+      router.push(kind === "gp" ? "/gps" : "/feed");
+      return;
+    }
+
+    // Text-only post: quick, so it stays in the foreground.
     try {
-      let mediaPath: string | null = null;
-      let thumbPath: string | null = null;
-      if (picked) {
-        setBusy("Uploading");
-        const id = crypto.randomUUID();
-        const base = `${userId}/${kind}/${id}`;
-        mediaPath = `${base}.${EXT[picked.file.type]}`;
-        const up = await supabase.storage
-          .from(MEDIA_BUCKET)
-          .upload(mediaPath, picked.file, { contentType: picked.file.type, cacheControl: "31536000", upsert: false });
-        if (up.error) throw new Error("upload");
-        uploaded.push(mediaPath);
-
-        if (picked.type === "video") {
-          const frame = await grabFrame(picked.url, cover);
-          if (frame) {
-            const tp = `${base}-thumb.jpg`;
-            const t = await supabase.storage.from(MEDIA_BUCKET).upload(tp, frame, { contentType: "image/jpeg", cacheControl: "31536000", upsert: false });
-            if (!t.error) {
-              thumbPath = tp;
-              uploaded.push(tp);
-            }
-          }
-        }
-      }
-
       setBusy("Posting");
-      const res = await createContent({
-        kind,
-        body: text,
-        gameId: gameId && gameId !== GENERAL ? Number(gameId) : null,
-        mediaPath,
-        mediaType: picked?.type ?? null,
-        thumbPath,
-        durationS: picked?.duration ?? null,
-      });
+      const res = await createContent({ kind, body: text, gameId: gid, mediaPath: null, mediaType: null, thumbPath: null, durationS: null });
       if (!res.ok) {
         setError(res.error);
         setBusy(null);
         return;
       }
+      clearDraft("create");
       setBusy("Done");
       router.push(res.href);
     } catch {
-      if (uploaded.length) await supabase.storage.from(MEDIA_BUCKET).remove(uploaded).catch(() => {});
-      setError("Upload failed. Check your connection and try again.");
+      setError("Could not post. Check your connection and try again.");
       setBusy(null);
     }
   };
@@ -351,6 +373,34 @@ export function CreateForm({
               }}
               className="w-full accent-[#19e6ff]"
             />
+            {strip.length > 0 && (
+              <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="Pick a cover frame">
+                {strip.map((f) => {
+                  const on = Math.abs(f.t - cover) < 0.05;
+                  return (
+                    <button
+                      key={f.t}
+                      type="button"
+                      disabled={Boolean(busy)}
+                      aria-label={`Cover at ${clock(f.t)}`}
+                      aria-pressed={on}
+                      onClick={() => {
+                        setCover(f.t);
+                        const v = previewRef.current;
+                        if (v) {
+                          v.pause();
+                          v.currentTime = f.t;
+                        }
+                      }}
+                      className={`press aspect-[9/16] overflow-hidden rounded-lg ring-2 transition ${on ? "ring-cyan" : "ring-transparent opacity-70 hover:opacity-100"}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={f.url} alt="" className="size-full object-cover" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -408,9 +458,21 @@ export function CreateForm({
           </button>
         </div>
 
-        {error && (
-          <p role="alert" className="rounded-2xl bg-pink/10 px-4 py-3 text-sm text-frost ring-1 ring-pink/40">
-            {error}
+        <FormError error={error ?? undefined} fix={error?.startsWith("Upload failed") || error?.startsWith("Could not") ? "retry" : undefined} />
+        {restored && body && !busy && (
+          <p className="flex items-center gap-3 font-mono text-[11px] text-muted" role="status">
+            Draft restored
+            <button
+              type="button"
+              className="underline hover:text-frost"
+              onClick={() => {
+                setBody("");
+                setRestored(false);
+                clearDraft("create");
+              }}
+            >
+              Discard
+            </button>
           </p>
         )}
         {kind === "story" && !error && <p className="font-mono text-[11px] text-muted">Players who scout you see it in their stories row. It disappears after 24 hours.</p>}

@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { toggleFollow } from "@/app/actions";
 import { popClass, tap } from "@/lib/haptics";
+import { toast } from "@/lib/toast";
 
 /** Follow: optimistic, with a short pop and a drawn check when you start following. */
 export function FollowButton({ targetId, following, followsMe, size = "md" }: { targetId: string; following: boolean; followsMe: boolean; size?: "md" | "sm" }) {
@@ -25,10 +26,17 @@ export function FollowButton({ targetId, following, followsMe, size = "md" }: { 
           setPops((n) => n + 1);
           tap();
         }
+        const next = !on;
         startTransition(async () => {
-          setOn(!on);
-          await toggleFollow(targetId, !on);
+          setOn(next);
+          await toggleFollow(targetId, next);
         });
+        // Unscouting is one tap with Undo, not a confirm step.
+        if (!next)
+          toast({
+            text: "Stopped scouting",
+            action: { label: "Undo", run: () => startTransition(async () => { setOn(true); await toggleFollow(targetId, true); }) },
+          });
       }}
     >
       {on && pops > 0 && (

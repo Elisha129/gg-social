@@ -76,7 +76,7 @@ export default async function GpsPage({ searchParams }: PageProps<"/gps">) {
               )}
             </div>
           ) : (
-            <div className="no-scrollbar h-full snap-y snap-mandatory overflow-y-auto">
+            <div data-scroll-memory="gps" data-scroll-root className="no-scrollbar h-full snap-y snap-mandatory overflow-y-auto">
               {gps.map((g, i) => {
                 const a = g.author;
                 return (

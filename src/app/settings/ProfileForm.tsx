@@ -1,5 +1,6 @@
 "use client";
 
+import { FormError } from "@/components/ux/FormError";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { updateProfile, type FormState } from "@/app/actions";
@@ -110,7 +111,7 @@ export function ProfileForm({
 
       <div className="min-w-0 space-y-6 lg:order-1">
         <form action={action} className="space-y-6">
-          <section className={SECTION}>
+          <section className={SECTION} data-keywords="name display g token username bio avatar photo picture country">
             <h2 className="eyebrow">Basics</h2>
             <div className="flex flex-wrap items-center gap-4">
               {preview ? (
@@ -177,7 +178,7 @@ export function ProfileForm({
             </label>
           </section>
 
-          <section className={SECTION}>
+          <section className={SECTION} data-keywords="games library rotation">
             <div className="flex items-baseline justify-between">
               <h2 className="eyebrow">Games I play</h2>
               <span className="num text-sm text-cyan">{plays.length}</span>
@@ -186,7 +187,7 @@ export function ProfileForm({
             <GameChips games={games} name="plays" selected={plays} onToggle={(id) => setPlays(toggle(plays, id))} />
           </section>
 
-          <section className={SECTION}>
+          <section className={SECTION} data-keywords="gp clips videos feed">
             <h2 className="eyebrow">GP&apos;s feed</h2>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What to show in GP's">
               {(
@@ -214,7 +215,7 @@ export function ProfileForm({
             </div>
           </section>
 
-          <section className={SECTION}>
+          <section className={SECTION} data-keywords="pc playstation xbox switch mobile handle gamertag">
             <h2 className="eyebrow">Platforms</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {platforms.map((p) => {
@@ -248,7 +249,7 @@ export function ProfileForm({
             </div>
           </section>
 
-          <section className={SECTION}>
+          <section className={SECTION} data-keywords="main favorite favourite top games">
             <div className="flex items-baseline justify-between">
               <h2 className="eyebrow">Favourite games</h2>
               <span className="num text-sm text-cyan">
@@ -281,7 +282,7 @@ export function ProfileForm({
             <SubmitButton pendingText="Saving..." className="btn bg-frost text-void hover:bg-white">
               Save card
             </SubmitButton>
-            {state.error && <p role="alert" className="rounded-full bg-pink/15 px-4 py-2 text-sm text-pink">{state.error}</p>}
+            <FormError error={state.error} fix={state.fix} />
             {state.ok && <p role="status" className="rounded-full bg-cyan/10 px-4 py-2 text-sm text-cyan">{state.message}</p>}
           </div>
         </form>

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/app/actions";
+import { explain } from "@/lib/errors";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 const DAY = () => new Date(Date.now() - 86_400_000).toISOString();
@@ -27,7 +28,7 @@ export async function askQuestion(_: FormState, form: FormData): Promise<FormSta
   if ((count ?? 0) >= 10) return { error: "You asked 10 questions today. Try again tomorrow." };
 
   const { data, error } = await supabase.from("expert_questions").insert({ author_id: me, game_id: gameId, body }).select("id").single();
-  if (error || !data) return { error: error?.code === "42501" ? "Your account cannot post right now." : "Could not post. Try again." };
+  if (error || !data) return explain(error, "post your question");
   revalidatePath("/ask");
   redirect(`/ask/${data.id}`);
 }
@@ -44,7 +45,7 @@ export async function answerQuestion(questionId: number, _: FormState, form: For
   if ((count ?? 0) >= 30) return { error: "That is 30 answers today. Thanks! Try again tomorrow." };
 
   const { error } = await supabase.from("expert_answers").insert({ question_id: questionId, author_id: me, body });
-  if (error) return { error: error.code === "42501" ? "Your account cannot post right now." : "Could not post. Try again." };
+  if (error) return explain(error, "post your answer");
   revalidatePath(`/ask/${questionId}`);
   revalidatePath("/ask");
   return { ok: true };

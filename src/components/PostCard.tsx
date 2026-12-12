@@ -13,6 +13,7 @@ import { ReportButton } from "./ReportButton";
 import { ShareButton } from "./ShareButton";
 import { PostOwnerActions } from "./PostOwnerActions";
 import { VerifiedBadge } from "./VerifiedBadge";
+import { ClampText } from "./ux/ClampText";
 
 /** Feed card: glass with a pointer spotlight; the tagged game lends its colour and cover art. */
 export function PostCard({
@@ -61,9 +62,13 @@ export function PostCard({
             </span>
           </header>
           {post.status !== "visible" && <p className="eyebrow mt-2 text-cyan">Hidden by moderation · only you can see this</p>}
-          <p className="mt-2 text-[15.5px] leading-relaxed break-words whitespace-pre-wrap text-frost/95" dir="auto">
-            {post.body}
-          </p>
+          {linkToPost ? (
+            <ClampText className="mt-2 text-[15.5px] leading-relaxed break-words whitespace-pre-wrap text-frost/95">{post.body}</ClampText>
+          ) : (
+            <p className="mt-2 text-[15.5px] leading-relaxed break-words whitespace-pre-wrap text-frost/95" dir="auto">
+              {post.body}
+            </p>
+          )}
           {post.media_type === "image" && post.media_url && (
             // Card column is at most ~560 px wide; 4:3 is reserved until the real ratio is known.
             <Image

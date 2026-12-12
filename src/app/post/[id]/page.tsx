@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { deleteComment } from "@/app/actions";
 import { Avatar } from "@/components/Avatar";
 import { PostCard } from "@/components/PostCard";
-import { ConfirmAction } from "@/components/ConfirmAction";
+import { UndoDelete } from "@/components/ux/UndoDelete";
 import { ReportButton } from "@/components/ReportButton";
 import { hydratePosts, PROFILE_LITE } from "@/lib/data";
 import { timeAgo } from "@/lib/format";
@@ -42,7 +42,7 @@ export default async function PostPage({ params }: PageProps<"/post/[id]">) {
       <section className="space-y-3">
         <h2 className="cap">Replies</h2>
         {comments.map((c) => (
-          <div key={c.id} className="flex gap-3 border-s-2 border-line ps-4">
+          <div key={c.id} data-comment className="flex gap-3 border-s-2 border-line ps-4">
             <Link href={c.author ? `/u/${c.author.username}` : "#"}>
               <Avatar profile={c.author} size="sm" />
             </Link>
@@ -52,7 +52,7 @@ export default async function PostPage({ params }: PageProps<"/post/[id]">) {
                 <span className="text-xs text-muted">{timeAgo(c.created_at)}</span>
                 {me === c.author_id && (
                   <span className="ms-auto">
-                    <ConfirmAction action={deleteComment.bind(null, c.id, id)} question="Delete reply?" className="text-xs text-muted hover:text-frost" />
+                    <UndoDelete action={deleteComment.bind(null, c.id, id)} target="[data-comment]" text="Reply deleted" className="text-xs text-muted hover:text-frost" />
                   </span>
                 )}
                 {me && me !== c.author_id && (

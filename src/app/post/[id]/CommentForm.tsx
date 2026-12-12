@@ -1,9 +1,11 @@
 "use client";
 
+import { FormError } from "@/components/ux/FormError";
 import { useActionState, useOptimistic, useRef } from "react";
 import { addComment, type FormState } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
 import { tap } from "@/lib/haptics";
+import { clearDraft, useDraftField, writeDraft } from "@/lib/drafts";
 
 /**
  * Reply box. Optimistic: your comment shows at once at the end of the thread (marked as
@@ -12,18 +14,23 @@ import { tap } from "@/lib/haptics";
  */
 export function CommentForm({ postId }: { postId: number }) {
   const ref = useRef<HTMLFormElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const draftKey = `reply:${postId}`;
+  useDraftField(field, draftKey);
   const [sending, addSending] = useOptimistic<string[], string>([], (list, body) => [...list, body]);
   const [state, action] = useActionState(async (prev: FormState, data: FormData) => {
     const body = String(data.get("body") ?? "").trim();
     if (body) {
       addSending(body);
       tap();
+      clearDraft(draftKey);
       ref.current?.reset();
     }
     const res = await addComment(postId, prev, data);
     if (!res.ok && ref.current) {
       const field = ref.current.elements.namedItem("body") as HTMLInputElement | null;
       if (field && !field.value) field.value = body;
+      writeDraft(draftKey, body);
     }
     return res;
   }, {} as FormState);
@@ -46,9 +53,9 @@ export function CommentForm({ postId }: { postId: number }) {
         </div>
       ))}
       <form ref={ref} action={action} className="flex flex-wrap gap-2 pt-2">
-        <input name="body" required maxLength={500} dir="auto" placeholder="Write a reply" aria-label="Reply" className="field-line min-w-0 flex-1 text-base" />
+        <input ref={field} name="body" required maxLength={500} dir="auto" placeholder="Write a reply" aria-label="Reply" className="field-line min-w-0 flex-1 text-base" />
         <SubmitButton pendingText="...">Reply</SubmitButton>
-        {state.error && <p className="w-full text-sm">{state.error}</p>}
+        <FormError error={state.error} fix={state.fix} />
       </form>
     </>
   );

@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { subscribeUpload, uploadState, type UploadState } from "@/lib/uploader";
+import { DRAFT_EVENT, readDraft } from "@/lib/drafts";
 import type { ProfileLite } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { LinkPending } from "./LinkPending";
+
+const IDLE: UploadState = { stage: "idle" };
 
 const ITEMS = [
   { href: "/feed", label: "Feed" },
@@ -23,6 +27,23 @@ export function Dock({ me }: { me: ProfileLite | null }) {
   const [hidden, setHidden] = useState(false);
   const [sheet, setSheet] = useState(false);
   const last = useRef(0);
+  const router = useRouter();
+  const upload = useSyncExternalStore<UploadState>(subscribeUpload, uploadState, () => IDLE);
+  const uploading = upload.stage === "uploading" || upload.stage === "posting";
+
+  /** Tap the tab you're on: back to the top; already at the top: refresh. */
+  const tapActive = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const box = document.querySelector<HTMLElement>("[data-scroll-root]");
+    const atTop = window.scrollY < 8 && (!box || box.scrollTop < 8);
+    if (atTop) {
+      router.refresh();
+      return;
+    }
+    const smooth = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+    window.scrollTo({ top: 0, behavior: smooth });
+    box?.scrollTo({ top: 0, behavior: smooth });
+  };
 
   useEffect(() => {
     const onScroll = () => {
@@ -68,21 +89,29 @@ export function Dock({ me }: { me: ProfileLite | null }) {
               <li key="+">
                 <button
                   type="button"
-                  aria-label="Create"
+                  aria-label={uploading ? `Create. Uploading your ${upload.kind === "gp" ? "GP" : upload.kind}, ${Math.round(upload.progress * 100)}%` : "Create"}
                   aria-expanded={sheet}
                   onClick={() => setSheet((s) => !s)}
-                  className="press grid size-[52px] place-items-center rounded-full text-white shadow-[0_0_30px_rgb(255_46_136/.55),inset_0_1px_0_rgb(255_255_255/.4)]"
+                  className="press relative grid size-[52px] place-items-center rounded-full text-white shadow-[0_0_30px_rgb(255_46_136/.55),inset_0_1px_0_rgb(255_255_255/.4)]"
                   style={{ background: "linear-gradient(135deg, #ff2e88 0%, #b07bff 100%)" }}
                 >
                   <svg viewBox="0 0 24 24" className={`size-6 transition-transform duration-200 ${sheet ? "rotate-45" : ""}`} aria-hidden>
                     <path d="M12 4v16M4 12h16" stroke="currentColor" strokeWidth="2.6" strokeLinecap="square" />
                   </svg>
+                  {/* Background upload progress, drawn around the + (the player keeps browsing). */}
+                  {uploading && (
+                    <svg viewBox="0 0 60 60" className="pointer-events-none absolute -inset-1 size-[60px] -rotate-90" aria-hidden>
+                      <circle cx="30" cy="30" r="28" fill="none" stroke="rgb(8 7 15 / .55)" strokeWidth="3" />
+                      <circle cx="30" cy="30" r="28" fill="none" stroke="#19e6ff" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${upload.progress * 176} 176`} className="transition-[stroke-dasharray] duration-500" />
+                    </svg>
+                  )}
                 </button>
               </li>
             ) : (
               <li key={it.href}>
                 <Link
                   href={it.href}
+                  onClick={path === it.href ? tapActive : undefined}
                   aria-current={active(it.href) ? "page" : undefined}
                   className={`press relative flex h-11 min-w-14 items-center justify-center rounded-full px-3.5 font-display text-[15px] font-black tracking-[0.06em] uppercase transition-colors ${
                     active(it.href) ? "bg-frost/10 text-frost" : "text-muted hover:text-frost"
@@ -123,6 +152,15 @@ const CREATE = [
 ] as const satisfies readonly { key: string; title: string; hint: string; href: string | null; ready: boolean }[];
 
 function CreateSheet({ onClose }: { onClose: () => void }) {
+  const draft = useSyncExternalStore(
+    (f) => {
+      window.addEventListener(DRAFT_EVENT, f);
+      return () => window.removeEventListener(DRAFT_EVENT, f);
+    },
+    () => readDraft("create")?.v ?? null,
+    () => null,
+  );
+  const draftKind = draft ? (readDraft("create")?.meta?.kind ?? "post") : "post";
   return (
     <div className="fixed inset-0 z-30" role="dialog" aria-modal="true" aria-label="Create">
       <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-void/70 backdrop-blur-[2px]" />
@@ -132,6 +170,17 @@ function CreateSheet({ onClose }: { onClose: () => void }) {
       >
         <div data-spot className="glass rounded-[28px] bg-[#120f22]/95 p-2 shadow-[0_30px_80px_-20px_rgb(8_7_15/.95)]">
           <p className="eyebrow px-3 pt-2 pb-1">Create</p>
+          {draft && (
+            <Link
+              href={`/create?type=${draftKind}`}
+              onClick={onClose}
+              className="press mx-1 mb-1 flex items-center gap-3 rounded-[20px] bg-cyan/10 px-4 py-3 ring-1 ring-cyan/30 hover:bg-cyan/15"
+            >
+              <span className="font-mono text-[10px] font-bold tracking-[0.15em] text-cyan uppercase">Draft</span>
+              <span className="min-w-0 flex-1 truncate text-sm text-frost" dir="auto">{draft}</span>
+              <span className="font-display text-xs font-black tracking-[0.1em] text-cyan uppercase">Continue →</span>
+            </Link>
+          )}
           <ul>
             {CREATE.map((c, i) => {
               const inner = (

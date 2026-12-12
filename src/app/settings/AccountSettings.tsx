@@ -31,7 +31,7 @@ export function AccountSettings({ email, username, blocked }: { email: string; u
   const [danger, setDanger] = useState(false);
 
   return (
-    <div id="account" className="mt-10 scroll-mt-24 space-y-4">
+    <div id="account" data-settings-group className="mt-10 scroll-mt-24 space-y-4">
       <h2 className="type-poster text-4xl">Account</h2>
       <div className="grid gap-4 lg:grid-cols-2">
         <Block title="Email" id="acc-email">

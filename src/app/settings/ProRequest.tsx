@@ -19,7 +19,7 @@ export function ProRequest({ isPro, last }: { isPro: boolean; last: ProRequestIn
   const cooling = inFuture(cooldownUntil);
 
   return (
-    <section data-spot className="glass rounded-[28px] p-6 sm:p-7" aria-labelledby="pro-title">
+    <section data-spot data-keywords="pro verified check badge request" className="glass rounded-[28px] p-6 sm:p-7" aria-labelledby="pro-title">
       <p className="eyebrow">PRO tag</p>
       <h2 id="pro-title" className="mt-1 flex items-center gap-2 font-display text-2xl font-black tracking-wide uppercase">
         {isPro ? <>You are PRO <VerifiedBadge /></> : "Get the PRO tag"}

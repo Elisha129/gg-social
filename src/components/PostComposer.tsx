@@ -1,9 +1,11 @@
 "use client";
 
+import { FormError } from "@/components/ux/FormError";
 import { useActionState, useEffect, useOptimistic, useRef, useState } from "react";
 import { createPost, type FormState } from "@/app/actions";
 import type { Game, ProfileLite } from "@/lib/types";
 import { tap } from "@/lib/haptics";
+import { clearDraft, useDraftField } from "@/lib/drafts";
 import { Avatar } from "./Avatar";
 import { SubmitButton } from "./SubmitButton";
 
@@ -35,6 +37,7 @@ export function PostComposer({
     }
     const res = await createPost(prev, data);
     if (res.ok) {
+      clearDraft("feed");
       formRef.current?.reset();
       setLen(0);
       setOpen(false);
@@ -45,6 +48,10 @@ export function PostComposer({
   useEffect(() => {
     if (autoFocus) areaRef.current?.focus();
   }, [autoFocus]);
+  useDraftField(areaRef, "feed", (v) => {
+    setLen(v.length);
+    setOpen(true);
+  });
 
   const left = MAX - len;
   return (
@@ -89,7 +96,7 @@ export function PostComposer({
               <span className={`num ms-auto text-xs ${left < 50 ? "text-cyan" : "text-muted"}`} aria-live="polite">
                 {left < 200 ? left : ""}
               </span>
-              {state.error && <p className="w-full text-sm text-frost">{state.error}</p>}
+              <FormError error={state.error} fix={state.fix} />
               <SubmitButton pendingText="Posting" className="press h-10 rounded-full px-6 font-display text-sm font-black tracking-[0.1em] text-white uppercase shadow-[0_0_24px_rgb(255_46_136/.45)] disabled:opacity-50 [background:linear-gradient(135deg,#ff2e88,#b07bff)]">
                 Post
               </SubmitButton>
