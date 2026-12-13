@@ -51,7 +51,7 @@ export async function getStoryTray(supabase: SupabaseClient, me: string | null):
     supabase.from("profiles").select(PROFILE_LITE).in("id", otherIds),
     supabase.from("post_views").select("post_id").eq("profile_id", me).in("post_id", others.map((s) => s.id)),
     supabase.from("post_likes").select("posts!inner(author_id)").eq("profile_id", me).in("posts.author_id", otherIds).order("created_at", { ascending: false }).limit(500),
-    supabase.from("comments").select("posts!inner(author_id)").eq("author_id", me).in("posts.author_id", otherIds).order("created_at", { ascending: false }).limit(300),
+    supabase.from("comments").select("posts!comments_post_id_fkey!inner(author_id)").eq("author_id", me).in("posts.author_id", otherIds).order("created_at", { ascending: false }).limit(300),
   ]);
   // Closeness: a reply counts double a gg.
   const close = new Map<string, number>();

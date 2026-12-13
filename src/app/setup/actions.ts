@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { PROFILE_LITE } from "@/lib/data";
 import { isAvatarMark } from "@/lib/avatar-marks";
-import { isSetupStep, MAX_GENRES, PLAYSTYLES, TERMS_VERSION, type SetupStep } from "@/lib/setup";
+import { AGE_TOO_YOUNG, birthError, isSetupStep, MAX_GENRES, PLAYSTYLES, TERMS_VERSION, type SetupStep } from "@/lib/setup";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import type { ProfileLite } from "@/lib/types";
 
@@ -45,14 +45,14 @@ export async function dismissStep(step: string) {
 
 export async function confirmAgeTerms(year: number, month: number, accepted: boolean): Promise<Result> {
   await me();
+  const ageErr = birthError(year, month);
+  if (ageErr) return { ok: false, error: ageErr };
   if (!accepted) return { ok: false, error: "Accept the Terms and Guidelines to continue." };
   const supabase = await createClient();
   const { error } = await supabase.rpc("confirm_age_terms", { y: year, m: month, terms: TERMS_VERSION });
   if (error) {
-    if (error.hint === "under_13") {
-      await supabase.auth.signOut();
-      return { ok: false, error: "under_13" };
-    }
+    // Too young or a bad date: say so and let them fix it (no sign-out, no lock-out).
+    if (error.hint === "under_13") return { ok: false, error: AGE_TOO_YOUNG };
     return { ok: false, error: "Pick your birth month and year." };
   }
   return { ok: true };

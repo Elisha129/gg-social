@@ -8,6 +8,7 @@ import { signOut } from "@/app/actions";
 import { Dock } from "./Dock";
 import { LinkPending } from "./LinkPending";
 import { Logo } from "./Logo";
+import { PingBanner } from "./ux/PingBanner";
 
 const NAV = "press relative flex h-10 items-center gap-2 rounded-full px-3 font-display text-sm font-black tracking-[0.08em] uppercase hover:bg-raised";
 
@@ -76,6 +77,7 @@ export async function Header() {
         </div>
       </header>
       <Dock me={me ?? null} />
+      <PingBanner />
     </>
   );
 }

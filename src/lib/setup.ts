@@ -21,8 +21,31 @@ export const isSetupStep = (v: unknown): v is SetupStep => typeof v === "string"
 /** Version of the Terms + Guidelines a player accepts at sign-up (stored with the timestamp). */
 export const TERMS_VERSION = "2026-12-08-draft";
 
-/** Under-13 stop: a cookie so sign-up cannot simply be retried with another year (guardrails section 1). */
-export const AGE_BLOCK_COOKIE = "gg_age_block";
+/** Youngest age that can make a GG account. */
+export const MIN_AGE = 13;
+
+/** Age from birth month + year, counting the birthday as the last day of that month (the safe side). */
+export function ageFrom(year: number, month: number, now = new Date()) {
+  let age = now.getFullYear() - year;
+  const birthdayPassed = now.getMonth() + 1 > month || (now.getMonth() + 1 === month && now.getDate() >= new Date(year, month, 0).getDate());
+  if (!birthdayPassed) age--;
+  return age;
+}
+
+/**
+ * Birth month + year check, shared by sign-up and setup (client and server).
+ * Returns an error message, or null when the date is fine. A wrong date never locks the player
+ * out: they fix it and try again (founder decision 13/12/2026, replaces the old 24 h cookie block).
+ */
+export function birthError(year: number, month: number): string | null {
+  const thisYear = new Date().getFullYear();
+  if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 1900 || year > thisYear)
+    return "Pick your birth month and year.";
+  if (ageFrom(year, month) < MIN_AGE) return AGE_TOO_YOUNG;
+  return null;
+}
+
+export const AGE_TOO_YOUNG = `GG is for players ${MIN_AGE} and older. Check your birth month and year and try again.`;
 
 /** Days a dismissed "Finish your card" step stays hidden. */
 export const DISMISS_DAYS = 7;
