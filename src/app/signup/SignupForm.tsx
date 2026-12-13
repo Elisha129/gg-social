@@ -4,20 +4,10 @@ import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { checkSignupToken, signUp, type FormState } from "@/app/actions";
 import { SubmitButton } from "@/components/SubmitButton";
+import { birthError } from "@/lib/setup";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const LABEL = "mb-2 block font-mono text-[11px] font-bold tracking-[0.18em] text-muted uppercase";
-
-/** Kind stop for under-13s. Nothing they typed is stored. */
-export function TooYoung() {
-  return (
-    <div role="status" className="space-y-3 border-l-2 border-cyan pl-4">
-      <p className="cap text-cyan">Not yet</p>
-      <p className="text-lg">GG is for players 13 and older, so we can&apos;t make an account for you yet.</p>
-      <p className="text-sm text-muted">We didn&apos;t save anything you entered. See you when you&apos;re 13!</p>
-    </div>
-  );
-}
 
 type TokenState = "ok" | "taken" | "reserved" | "blocked" | "invalid" | "checking" | null;
 const TOKEN_HINT: Record<Exclude<TokenState, null>, string> = {
@@ -43,6 +33,9 @@ export function SignupForm({ countries }: { countries: { code: string; name: str
   const [year, setYear] = useState("");
   // Controlled, so a server error (email taken, weak password) does not wipe what was typed.
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  // Server's birth-date error, kept until the player changes the month or year (then the live check takes over).
+  const [birthTouched, setBirthTouched] = useState<FormState | null>(null);
   const [accept, setAccept] = useState(false);
   // Live G TOKEN check, debounced.
   useEffect(() => {
@@ -87,7 +80,14 @@ export function SignupForm({ countries }: { countries: { code: string; name: str
   }, [countries]);
   const years = Array.from({ length: 100 }, (_, i) => new Date().getFullYear() - i);
 
-  if (state.error === "under_13") return <TooYoung />;
+  // Live birth-date check as soon as both are picked, so a wrong year is fixed before sending.
+  const liveBirth = month && year ? birthError(Number(year), Number(month)) : null;
+  const serverBirth = state.field === "birth" && birthTouched !== state ? state.error : null;
+  const birthMsg = liveBirth ?? serverBirth;
+  const pickBirth = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => {
+    set(e.target.value);
+    setBirthTouched(state);
+  };
   if (state.ok && state.message) {
     return (
       <div role="status" className="space-y-2 border-l-2 border-cyan pl-4">
@@ -158,7 +158,7 @@ export function SignupForm({ countries }: { countries: { code: string; name: str
       </label>
       <label className="block">
         <span className={LABEL}>Password</span>
-        <input name="password" type="password" required minLength={8} autoComplete="new-password" className="field-line" />
+        <input name="password" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="field-line" />
         <span className="mt-2 block text-xs text-muted">At least 8 characters.</span>
       </label>
       <label className="block">
@@ -172,16 +172,20 @@ export function SignupForm({ countries }: { countries: { code: string; name: str
       <fieldset>
         <legend className={LABEL}>Date of birth</legend>
         <div className="grid grid-cols-2 gap-3">
-          <select name="birth_month" aria-label="Birth month" required value={month} onChange={(e) => setMonth(e.target.value)} className="field-line">
+          <select name="birth_month" aria-label="Birth month" required value={month} onChange={pickBirth(setMonth)} aria-invalid={Boolean(birthMsg)} aria-describedby="birth-hint" className={`field-line ${birthMsg ? "field-error" : ""}`}>
             <option value="" disabled>Month</option>
             {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
-          <select name="birth_year" aria-label="Birth year" required value={year} onChange={(e) => setYear(e.target.value)} className="field-line">
+          <select name="birth_year" aria-label="Birth year" required value={year} onChange={pickBirth(setYear)} aria-invalid={Boolean(birthMsg)} aria-describedby="birth-hint" className={`field-line ${birthMsg ? "field-error" : ""}`}>
             <option value="" disabled>Year</option>
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </div>
-        <span className="mt-2 block text-xs text-muted">Only month and year are kept, privately. Never shown on your profile.</span>
+        {birthMsg ? (
+          <span id="birth-hint" role="alert" className="mt-2 block text-xs text-pink">{birthMsg}</span>
+        ) : (
+          <span id="birth-hint" className="mt-2 block text-xs text-muted">Only month and year are kept, privately. Never shown on your profile.</span>
+        )}
       </fieldset>
       <label className="flex items-start gap-3 text-sm text-frost/85">
         <input name="accept" type="checkbox" required checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-[#19e6ff]" />
@@ -191,8 +195,8 @@ export function SignupForm({ countries }: { countries: { code: string; name: str
           <Link href="/privacy" target="_blank" className="font-bold text-cyan underline-offset-4 hover:underline">Privacy Policy</Link>.
         </span>
       </label>
-      {state.error && <p role="alert" className="rounded-2xl bg-pink/10 px-4 py-3 text-sm text-frost ring-1 ring-pink/40">{state.error}</p>}
-      <SubmitButton pendingText="Creating..." disabled={tokenState !== null && tokenState !== "ok" && tokenState !== "checking"} className="btn-primary w-full disabled:opacity-40">
+      {state.error && state.field !== "birth" && <p role="alert" className="rounded-2xl bg-pink/10 px-4 py-3 text-sm text-frost ring-1 ring-pink/40">{state.error}</p>}
+      <SubmitButton pendingText="Creating..." disabled={Boolean(liveBirth) || (tokenState !== null && tokenState !== "ok" && tokenState !== "checking")} className="btn-primary w-full disabled:opacity-40">
         Create player card
       </SubmitButton>
       <p className="text-sm text-muted">

@@ -1,16 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { parseStream } from "@/lib/onair";
 import { safeNextPath } from "@/lib/safe-next";
-import { AGE_BLOCK_COOKIE, TERMS_VERSION } from "@/lib/setup";
+import { birthError, TERMS_VERSION } from "@/lib/setup";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { COUNTRY_CODES } from "@/lib/countries";
 import { explain, type Fix } from "@/lib/errors";
 
-export type FormState = { ok?: boolean; error?: string; message?: string; fix?: Fix };
+export type FormState = { ok?: boolean; error?: string; message?: string; fix?: Fix; field?: "birth" };
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 const OFFICIAL_TOKEN = "gg";
@@ -35,15 +35,6 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   redirect(safeNextPath(form.get("next")));
 }
 
-/** Age from birth month + year, counting the birthday as the last day of that month (the safe side). */
-function ageFrom(year: number, month: number) {
-  const now = new Date();
-  let age = now.getFullYear() - year;
-  const birthdayPassed = now.getMonth() + 1 > month || (now.getMonth() + 1 === month && now.getDate() >= new Date(year, month, 0).getDate());
-  if (!birthdayPassed) age--;
-  return age;
-}
-
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const email = String(form.get("email") ?? "").trim();
   const display = String(form.get("display_name") ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
@@ -54,20 +45,14 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const year = Number(form.get("birth_year"));
   const accepted = form.get("accept") === "on";
 
-  const jar = await cookies();
-  if (jar.get(AGE_BLOCK_COOKIE)) return { error: "under_13" };
   if (!display) return { error: "Enter a display name." };
   if (!USERNAME_RE.test(token)) return { error: "G TOKEN: 3 to 20 characters, lowercase letters, numbers or _." };
   if (!COUNTRY_CODES.has(country)) return { error: "Pick your country." };
   if (!email) return { error: "Enter your email." };
   if (password.length < 8) return { error: "Password needs at least 8 characters." };
-  if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year) || year < 1900 || year > new Date().getFullYear())
-    return { error: "Pick your birth month and year." };
-  if (ageFrom(year, month) < 13) {
-    // Nothing is stored about the visitor: only this flag, for one day.
-    jar.set(AGE_BLOCK_COOKIE, "1", { maxAge: 86_400, httpOnly: true, sameSite: "lax", path: "/" });
-    return { error: "under_13" };
-  }
+  // Wrong or too young: a field error they can fix and resend. Nothing is stored about the visitor.
+  const ageErr = birthError(year, month);
+  if (ageErr) return { error: ageErr, field: "birth" };
   if (!accepted) return { error: "Accept the Terms and Community Guidelines to continue." };
 
   const supabase = await createClient();

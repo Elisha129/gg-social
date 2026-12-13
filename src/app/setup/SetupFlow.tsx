@@ -9,7 +9,7 @@ import { Logo } from "@/components/Logo";
 import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { AVATAR_MARKS, avatarMarkDataUri, type AvatarMarkId } from "@/lib/avatar-marks";
 import type { Cosmetic } from "@/lib/cosmetics";
-import { GENRES, HOURS_BANDS, MAX_GENRES, PEAK_BANDS, PLATFORM_COLOR, PLAYSTYLES, SETUP_STEPS, WEEKLY_BANDS, YEARS_BANDS, STEP_LABEL, type Playstyle, type SetupStep } from "@/lib/setup";
+import { birthError, GENRES, HOURS_BANDS, MAX_GENRES, PEAK_BANDS, PLATFORM_COLOR, PLAYSTYLES, SETUP_STEPS, WEEKLY_BANDS, YEARS_BANDS, STEP_LABEL, type Playstyle, type SetupStep } from "@/lib/setup";
 import type { Game, Platform } from "@/lib/types";
 import {
   checkToken,
@@ -472,10 +472,10 @@ function AgeGate({ onDone }: { onDone: () => void }) {
   const [m, setM] = useState("");
   const [ok, setOk] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [under, setUnder] = useState(false);
   const [pending, start] = useTransition();
   const years = Array.from({ length: 100 }, (_, i) => new Date().getFullYear() - i);
-  if (under) return <UnderThirteen />;
+  // Live check once both are picked; a wrong date is an error to fix, never a dead end.
+  const liveBirth = y && m ? birthError(Number(y), Number(m)) : null;
   return (
     <div data-gg-setup className="su-root fixed inset-0 z-[60] grid place-items-center overflow-y-auto p-5 text-frost">
       <form
@@ -485,17 +485,23 @@ function AgeGate({ onDone }: { onDone: () => void }) {
           start(async () => {
             const r = await confirmAgeTerms(Number(y), Number(m), ok);
             if (r.ok) onDone();
-            else if (r.error === "under_13") setUnder(true);
             else setErr(r.error);
           });
         }}
       >
         <p className="eyebrow">Before we start</p>
         <h1 className="type-poster text-5xl">One quick thing.</h1>
-        <BirthFields y={y} m={m} setY={setY} setM={setM} years={years} />
+        <BirthFields
+          y={y}
+          m={m}
+          setY={(v) => { setY(v); setErr(null); }}
+          setM={(v) => { setM(v); setErr(null); }}
+          years={years}
+          error={liveBirth}
+        />
         <TermsCheck checked={ok} onChange={setOk} />
-        {err && <p role="alert" className="text-sm text-pink">{err}</p>}
-        <button className="btn-primary w-full" disabled={pending || !y || !m || !ok}>
+        {err && !liveBirth && <p role="alert" className="text-sm text-pink">{err}</p>}
+        <button className="btn-primary w-full" disabled={pending || !y || !m || !ok || Boolean(liveBirth)}>
           Continue
         </button>
       </form>
@@ -503,21 +509,23 @@ function AgeGate({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function BirthFields({ y, m, setY, setM, years }: { y: string; m: string; setY: (v: string) => void; setM: (v: string) => void; years: number[] }) {
+export function BirthFields({ y, m, setY, setM, years, error }: { y: string; m: string; setY: (v: string) => void; setM: (v: string) => void; years: number[]; error?: string | null }) {
   const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const cls = `field-line ${error ? "field-error" : ""}`;
   return (
     <fieldset>
       <legend className="mb-2 block font-mono text-[11px] font-bold tracking-[0.18em] text-muted uppercase">Date of birth</legend>
       <div className="grid grid-cols-2 gap-3">
-        <select aria-label="Birth month" required value={m} onChange={(e) => setM(e.target.value)} className="field-line">
+        <select aria-label="Birth month" required value={m} onChange={(e) => setM(e.target.value)} aria-invalid={Boolean(error)} className={cls}>
           <option value="" disabled>Month</option>
           {months.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
         </select>
-        <select aria-label="Birth year" required value={y} onChange={(e) => setY(e.target.value)} className="field-line">
+        <select aria-label="Birth year" required value={y} onChange={(e) => setY(e.target.value)} aria-invalid={Boolean(error)} className={cls}>
           <option value="" disabled>Year</option>
           {years.map((v) => <option key={v} value={v}>{v}</option>)}
         </select>
       </div>
+      {error && <p role="alert" className="mt-2 text-xs text-pink">{error}</p>}
     </fieldset>
   );
 }
@@ -532,18 +540,6 @@ export function TermsCheck({ checked, onChange }: { checked: boolean; onChange: 
         <a href="/privacy" target="_blank" className="font-bold text-cyan underline-offset-4 hover:underline">Privacy Policy</a>.
       </span>
     </label>
-  );
-}
-
-export function UnderThirteen() {
-  return (
-    <div data-gg-setup className="su-root fixed inset-0 z-[60] grid place-items-center p-5 text-frost">
-      <section className="glass max-w-md space-y-4 rounded-[28px] p-8 text-center" role="status">
-        <h1 className="type-poster text-5xl">Not yet.</h1>
-        <p className="text-frost/85">GG is for players 13 and older. We didn&apos;t save anything you entered. See you when you&apos;re 13!</p>
-        <Link href="/" className="btn-ghost">Back to GG</Link>
-      </section>
-    </div>
   );
 }
 

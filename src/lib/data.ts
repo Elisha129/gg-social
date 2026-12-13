@@ -82,6 +82,60 @@ export type Ping = {
   text?: string;
 };
 
+/** A ping as the live top banner shows it: who, what, and where a tap goes. */
+export type LivePing = { id: string; kind: Ping["kind"] | "ally_ask"; at: string; who: ProfileLite | null; text?: string; href: string };
+
+/**
+ * Pings newer than `since`, for the live top banner. Joins on posts.author_id so it never reads
+ * the player's 200 posts first (cheap enough to poll), plus pending ally requests. Newest first.
+ */
+export async function getLivePings(supabase: SupabaseClient, me: string, since: string, limit = 8): Promise<LivePing[]> {
+  const { data: meRow } = await supabase.from("profiles").select("username").eq("id", me).maybeSingle();
+  const handle = (meRow?.username as string | undefined) ?? "";
+  type C = { post_id: number; author_id: string; body: string; created_at: string; posts?: unknown };
+  // A many-to-one embed comes back as one object at runtime (typed as an array by the client).
+  const postAuthor = (c: C) => ((Array.isArray(c.posts) ? c.posts[0] : c.posts) as { author_id?: string } | null)?.author_id;
+  const [likes, replies, follows, allies, asks, mentions, postMentions] = await Promise.all([
+    supabase.from("post_likes").select("post_id, profile_id, created_at, posts!inner(author_id)").eq("posts.author_id", me).neq("profile_id", me).gt("created_at", since).order("created_at", { ascending: false }).limit(limit),
+    supabase.from("comments").select("post_id, author_id, body, created_at, posts!comments_post_id_fkey!inner(author_id)").eq("posts.author_id", me).neq("author_id", me).gt("created_at", since).order("created_at", { ascending: false }).limit(limit),
+    supabase.from("follows").select("follower_id, created_at").eq("following_id", me).gt("created_at", since).order("created_at", { ascending: false }).limit(limit),
+    supabase.from("allies").select("addressee_id, accepted_at").eq("requester_id", me).eq("status", "accepted").gt("accepted_at", since).limit(limit),
+    supabase.from("allies").select("requester_id, created_at").eq("addressee_id", me).eq("status", "pending").gt("created_at", since).limit(limit),
+    handle
+      ? supabase.from("comments").select("post_id, author_id, body, created_at, posts!comments_post_id_fkey(author_id)").ilike("body", `%@${handle}%`).neq("author_id", me).gt("created_at", since).limit(limit)
+      : Promise.resolve({ data: [] as C[] }),
+    handle
+      ? supabase.from("posts").select("id, author_id, body, created_at").ilike("body", `%@${handle}%`).neq("author_id", me).gt("created_at", since).limit(limit)
+      : Promise.resolve({ data: [] as { id: number; author_id: string; body: string; created_at: string }[] }),
+  ]);
+  const mentionRe = new RegExp(`@${handle}(?![a-z0-9_])`, "i");
+  const raw: (Omit<LivePing, "who"> & { whoId: string })[] = [
+    ...((likes.data ?? []) as { post_id: number; profile_id: string; created_at: string }[]).map((l) => ({ id: `gg:${l.post_id}:${l.profile_id}`, kind: "gg" as const, at: l.created_at, whoId: l.profile_id, href: `/post/${l.post_id}` })),
+    ...((replies.data ?? []) as unknown as C[]).map((c) => ({ id: `reply:${c.post_id}:${c.author_id}:${c.created_at}`, kind: "reply" as const, at: c.created_at, whoId: c.author_id, text: c.body, href: `/post/${c.post_id}` })),
+    // A reply on my own post that @mentions me already pings as "reply".
+    ...((mentions.data ?? []) as unknown as C[])
+      .filter((c) => postAuthor(c) !== me && mentionRe.test(c.body))
+      .map((c) => ({ id: `mention:${c.post_id}:${c.author_id}:${c.created_at}`, kind: "mention" as const, at: c.created_at, whoId: c.author_id, text: c.body, href: `/post/${c.post_id}` })),
+    ...(postMentions.data ?? [])
+      .filter((p) => mentionRe.test(p.body))
+      .map((p) => ({ id: `mention:${p.id}`, kind: "mention" as const, at: p.created_at, whoId: p.author_id, text: p.body, href: `/post/${p.id}` })),
+    ...(follows.data ?? []).map((f) => ({ id: `follow:${f.follower_id}`, kind: "follow" as const, at: f.created_at as string, whoId: f.follower_id as string, href: "" })),
+    ...(allies.data ?? []).map((a) => ({ id: `ally:${a.addressee_id}`, kind: "ally" as const, at: a.accepted_at as string, whoId: a.addressee_id as string, href: "" })),
+    ...(asks.data ?? []).map((a) => ({ id: `ask:${a.requester_id}`, kind: "ally_ask" as const, at: a.created_at as string, whoId: a.requester_id as string, href: "/pings" })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, limit);
+  const whoIds = [...new Set(raw.map((r) => r.whoId))];
+  const { data: people } = whoIds.length ? await supabase.from("profiles").select(PROFILE_LITE).in("id", whoIds) : { data: [] };
+  const map = new Map(((people ?? []) as ProfileLite[]).map((p) => [p.id, p]));
+  return raw.map(({ whoId, ...r }) => {
+    const who = map.get(whoId) ?? null;
+    // Scouts and allies open the player's card; everything else opens the post (or Pings).
+    const href = r.href || (who ? `/u/${who.username}` : "/pings");
+    return { ...r, who, href };
+  });
+}
+
 /** Activity on my stuff: gg on my posts, replies, new followers. Newest first. */
 export async function getPings(supabase: SupabaseClient, me: string, limit = 40): Promise<Ping[]> {
   const { data: mine } = await supabase.from("posts").select("id, body").eq("author_id", me).limit(200);
@@ -217,7 +271,7 @@ export async function countPingsToday(supabase: SupabaseClient, me: string, cap 
   const head = { count: "exact" as const, head: true };
   const [likes, replies, follows, allies] = await Promise.all([
     supabase.from("post_likes").select("post_id, posts!inner(author_id)", head).eq("posts.author_id", me).neq("profile_id", me).gt("created_at", since),
-    supabase.from("comments").select("post_id, posts!inner(author_id)", head).eq("posts.author_id", me).neq("author_id", me).gt("created_at", since),
+    supabase.from("comments").select("post_id, posts!comments_post_id_fkey!inner(author_id)", head).eq("posts.author_id", me).neq("author_id", me).gt("created_at", since),
     supabase.from("follows").select("follower_id", head).eq("following_id", me).gt("created_at", since),
     supabase.from("allies").select("addressee_id", head).eq("requester_id", me).eq("status", "accepted").gt("accepted_at", since),
   ]);
